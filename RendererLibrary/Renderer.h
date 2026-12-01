@@ -3,7 +3,7 @@
 #include "SparseSet.h"
 #include "MeshLoader.h"
 #include "Transform.h"
-
+#include "ShadowFBO.h"
 #include <array>
 #include <string_view>
 #include "Camera.h"
@@ -53,7 +53,6 @@
  *
  * Future requirements will include: shadows, shadow optimizations
  */
-
 #define BIT(x) (1U << (x))
 
 enum class RendererState
@@ -82,8 +81,16 @@ constexpr RenderPassFlags operator|(RenderPassFlags a, RenderPassFlags b) noexce
 struct RenderPass
 {
 	ShaderID shader{};
-	RenderPassFlags flags{RenderPassFlags::None};
+	RenderPassFlags flags{ RenderPassFlags::None };
 	std::vector<RenderableID> renderables{};
+};
+
+enum class ShadowType : unsigned int
+{
+	Basic,
+	PCF,
+	Random,
+	Count
 };
 
 class Renderer
@@ -96,6 +103,31 @@ public:
 	{
 		return addShader(filenames.first, filenames.second);
 	}
+	ShaderID addShader(ShaderConfig config)
+	{
+		ShaderID id = m_shaders.size();
+		m_shaders.emplace_back();
+
+
+		if (!m_shaders.back().loadShader(config))
+		{
+			throw std::runtime_error("addShader failed for "
+				+ std::string(config.m_vertexFilePath) + " and "
+				+ std::string(config.m_fragmentFilePath));
+		}
+
+		return id;
+	}
+
+	void addDepthShader(std::string_view vertexFile, std::string_view fragFile)
+	{
+		m_depthShaderID = addShader(vertexFile, fragFile);
+	}
+
+	void addDepthShaderInstanced(std::string_view vertexFile, std::string_view fragFile)
+	{
+		m_depthShaderInstancedID = addShader(vertexFile, fragFile);
+	}
 
 	RenderableID addRenderable(Renderable&& renderable);
 	void setTransform(RenderableID id, const Transform& transform);
@@ -107,10 +139,17 @@ public:
 	RenderPassID addRenderPass(ShaderID shader, RenderPassFlags flags = RenderPassFlags::SendMaterials)
 	{
 		RenderPassID id = m_renderPasses.size();
-		RenderPass renderPass{ .shader = shader, .flags = flags};
+		RenderPass renderPass{ .shader = shader, .flags = flags };
 		m_renderPasses.push_back(renderPass);
 
 		return id;
+	}
+
+	void switchShadowType()
+	{
+		unsigned int current = static_cast<unsigned int>(m_selectedShadowType) + 1;
+		unsigned int count = static_cast<unsigned int>(ShadowType::Count);
+		m_selectedShadowType = static_cast<ShadowType>(current % count);
 	}
 
 	MeshLoaderID loadMesh(const Mesh& mesh);
@@ -121,7 +160,7 @@ public:
 
 	void initialize();
 
-	void draw(Camera& camera);
+	void draw(Camera& camera, float windowWidth, float windowHeight);
 	void updateNoise(float deltaTime)
 	{
 		m_noise.updateNoiseTexture(deltaTime);
@@ -132,12 +171,19 @@ public:
 	}
 
 private:
+	ShaderID m_depthShaderID{};
+	ShaderID m_depthShaderInstancedID{};
 	SparseSet<MeshLoader> m_meshLoaders{};
 	SparseSet<MeshLoaderInstanced> m_meshLoadersInstanced{};
-
+	ShadowFBO m_shadowFBO{};
 	Light m_light{};
 
 	std::vector<Shader> m_shaders{};
+
+	GLuint generateJitterTexture(int size, int samplesU, int samplesV)
+	{
+
+	}
 
 	RendererState m_state = RendererState::Configure;
 	AnimatedNoise m_noise{};
@@ -145,6 +191,18 @@ private:
 	MeshLoaderID m_nextMesh = 1;
 	std::vector<Renderable> m_renderables{};
 	std::vector<RenderPass> m_renderPasses{};
+	void drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags);
+
+	void drawRenderable(Renderable& renderable);
+
+	ShadowType m_selectedShadowType{ 0 };
+
+	const glm::mat4 m_shadowMatrix{
+		glm::vec4(0.5f, 0.0f, 0.0f, 0.0f),
+		glm::vec4(0.0f, 0.5f, 0.0f, 0.0f),
+		glm::vec4(0.0f, 0.0f, 0.5f, 0.0f),
+		glm::vec4(0.5f, 0.5f, 0.5f, 1.0f)
+	};
 
 	void sendLightToShaders(const Light& light)
 	{

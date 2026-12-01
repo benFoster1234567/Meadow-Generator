@@ -41,6 +41,40 @@ bool Shader::loadShader(std::string_view vertexFilePath, std::string_view fragme
 	return true;
 }
 
+static std::string applyPreprocessors(std::string shaderString, const std::vector<std::string>& preprocessors)
+{
+	size_t firstNewLine = shaderString.find('\n');
+	if (firstNewLine == std::string::npos) {
+		return shaderString;
+	}
+
+	std::string firstLine = shaderString.substr(0, firstNewLine);
+	std::string body = shaderString.substr(firstNewLine);
+
+	std::string output = firstLine + '\n';
+
+	for (const auto& p : preprocessors)
+	{
+		output += "#define " + p + '\n';
+	}
+
+	output += body;
+	return output;
+}
+
+bool Shader::loadShader(std::string_view vertexFilePath, std::string_view fragmentFilePath, std::vector<std::string> preprocessors)
+{
+	std::string vs = readFile(vertexFilePath);
+	std::string fs = readFile(fragmentFilePath);
+
+	vs = applyPreprocessors(vs, preprocessors);
+	fs = applyPreprocessors(fs, preprocessors);
+
+	m_program = compileShader(vs.c_str(), fs.c_str());
+	if (m_program == 0) throw std::runtime_error("shader not loaded!");
+	return true;
+}
+
 void Shader::destroy()
 {
 	glUseProgram(0);

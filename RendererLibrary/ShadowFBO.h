@@ -1,9 +1,11 @@
 #pragma once
 #include <GL/glew.h>
 #include <IL/il.h>
-#include "Light.h"
-#include "GLDebugHandler.h"
 #include <glm/ext/matrix_float4x4.hpp>
+#include "../499GraphicsFractalsProject/GLDebugHandler.h"
+
+
+
 class ShadowFBO
 {
 public:
@@ -12,7 +14,10 @@ public:
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, m_shadowMapFBO);
 	}
-
+	void unbind() const
+	{
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
 	void clearBuffer()
 	{
 		glClear(GL_DEPTH_BUFFER_BIT);
@@ -39,7 +44,7 @@ public:
 		GLfloat border[] = { 1.0f, 0.0f, 0.0f, 0.0f };
 		glGenTextures(1, &m_depthMapTexture);
 		glBindTexture(GL_TEXTURE_2D, m_depthMapTexture);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, m_width, m_height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, NULL);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, m_width, m_height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, NULL);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -58,10 +63,10 @@ public:
 		glDrawBuffer(GL_NONE);
 		GLenum result = glCheckFramebufferStatus(GL_FRAMEBUFFER);
 		if (result == GL_FRAMEBUFFER_COMPLETE) {
-			DBG_LOG("Framebuffer is complete.\n");
+			DBG_LOG(DebugMsgType::Default, "Framebuffer is complete.\n");
 		}
 		else {
-			DBG_LOG("Framebuffer is not complete.\n");
+			DBG_LOG(DebugMsgType::Default, "Framebuffer is not complete.\n");
 		}
 
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -108,9 +113,14 @@ public:
 		delete[] imgBuffer;
 	}
 
+	GLuint depthTex() const
+	{
+		return m_depthMapTexture;
+	}
+
 private:
 	GLuint m_shadowMapFBO{ 0 };
 	GLuint m_depthMapTexture{ 0 };
-	const unsigned int m_width = 1000;
-	const unsigned int m_height = 1000;
+	const unsigned int m_width = 4096;
+	const unsigned int m_height = 4096;
 };

@@ -106,8 +106,7 @@ void Renderer::initialize()
 	{
 		m.initialize();
 	}
-
-	setupShadows();
+	m_shadowFBO.setUpFBO();
 }
 
 void Renderer::drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags)
@@ -138,47 +137,76 @@ void Renderer::drawRenderable(Renderable& renderable, Shader& shader, RenderPass
 	}
 }
 
-void Renderer::draw(Camera& camera)
+void Renderer::drawRenderable(Renderable& renderable)
 {
-	////shadow pass
-	//if (m_shadowPass.isSetup)
-	//{
-	//	auto& shader = m_shaders[m_shadowPass.shadowShader];
-	//	m_shadowPass.shadowFBO.bind();
-	//	m_shadowPass.shadowFBO.clearBuffer();
-	//	m_shadowPass.shadowFBO.setViewport();
-	//	//shader.selectSubroutineFragment(m_subroutines.recordDepth, 1);
+	if (renderable.isInstanced)
+	{
+		m_meshLoadersInstanced.get(renderable.mesh).draw();
+	}
 
-	//	m_shadowPass.shadowFBO.enableCullFace();
+	else
+	{
+		m_meshLoaders.get(renderable.mesh).draw();
+	}
+}
 
-	//	shader.useShader();
+void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
+{
+	//shadow pass
+	float aspect = windowWidth / windowHeight;
 
-	//	shader.setMat4("view", camera.view());
-	//	shader.setMat4("projection", camera.projection());
-	//	shader.setVec3("viewPosition", camera.eye());
+	float cameraRadius = 10.f;
 
-	//	for (auto& renderable : m_renderables)
-	//	{
-	//		shader.setMat4("model", renderable.transform.matrix());
-	//		drawRenderable(renderable, shader, RenderPassFlags::None);
-	//	}
+	const glm::vec3 lightDir = glm::normalize(m_light.position);
+	const glm::mat4 lightView = glm::lookAt(lightDir * 50.f, glm::vec3(0.f), glm::vec3(0, 1, 0));
+	const glm::mat4 lightProjection = glm::ortho(-cameraRadius, cameraRadius, -cameraRadius, cameraRadius, 1.f, 120.f);
 
-	//	glFlush();
-	//	//shader.selectSubroutineFragment(m_subroutines.renderPass, 1);
-	//}
-	if (m_shadowPass.isSetup) doShadowPass(camera);
+	const glm::mat4 shadowMatrix = m_shadowMatrix * lightProjection * lightView;
 
+	m_shadowFBO.bind();
+	m_shadowFBO.setViewport();
+	m_shadowFBO.enableCullFace();
+	m_shadowFBO.clearBuffer();
+	glEnable(GL_POLYGON_OFFSET_FILL);
+	glPolygonOffset(2.f, 10.0f);
+
+	for (size_t rp = 0; rp < m_renderPasses.size(); ++rp)
+	{
+		const RenderPass& renderPass = m_renderPasses[rp];
+		auto& shader = m_shaders[renderPass.shader];
+		shader.useShader();
+		shader.setUInt("depth", 1);
+		shader.setMat4("view", lightView);
+		shader.setMat4("projection", lightProjection);
+		shader.setMat4("ShadowMatrix", shadowMatrix);
+		shader.setVec3("viewPosition", camera.eye());
+		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
+		for (size_t rid = 0; rid < renderPass.renderables.size(); ++rid)
+		{
+			Renderable& renderable = m_renderables[renderPass.renderables[rid]];
+			renderable.setupDraw();
+			shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
+			shader.setMat4("model", renderable.transform.matrix());
+			drawRenderable(renderable, shader, renderPass.flags);
+		}
+	}
+	glDisable(GL_POLYGON_OFFSET_FILL);
+	glFlush();
+	m_shadowFBO.unbind();
+	glDisable(GL_CULL_FACE);
+	glViewport(0, 0, windowWidth, windowHeight);
 	//renderPass
 	for (size_t rp = 0; rp < m_renderPasses.size(); ++rp)
 	{
 		const RenderPass& renderPass = m_renderPasses[rp];
 		auto& shader = m_shaders[renderPass.shader];
 		shader.useShader();
-
+		shader.setUInt("depth", 0);
 		shader.setMat4("view", camera.view());
 		shader.setMat4("projection", camera.projection());
+		shader.setMat4("ShadowMatrix", shadowMatrix);
 		shader.setVec3("viewPosition", camera.eye());
-
+		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
 		for (size_t rid = 0; rid < renderPass.renderables.size(); ++rid)
 		{
 			Renderable& renderable = m_renderables[renderPass.renderables[rid]];

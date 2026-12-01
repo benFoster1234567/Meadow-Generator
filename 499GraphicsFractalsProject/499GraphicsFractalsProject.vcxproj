@@ -160,10 +160,14 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Plant.cpp" />
     <ClCompile Include="SceneBuilder.cpp" />
+    <ClCompile Include="Shader.cpp" />
     <ClCompile Include="TreeItemPicker.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\vcpkg.json" />
+    <None Include="depth.frag" />
+    <None Include="depth.vert" />
+    <None Include="depthInst.vert" />
     <None Include="leafShader.frag" />
     <None Include="pickingShader.frag" />
     <None Include="pickingShader.vert" />
@@ -172,6 +176,8 @@
     <None Include="shader.frag" />
     <None Include="shader.vert" />
     <None Include="shaderInst.vert" />
+    <None Include="uber.frag" />
+    <None Include="uber.vert" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\RendererLibrary\ShadowFBO.h" />

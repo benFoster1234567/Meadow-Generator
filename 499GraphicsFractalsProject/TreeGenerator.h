@@ -19,12 +19,12 @@ class TreeGenerator
 private:
 	std::vector<glm::vec2> m_layerShape{};
 	std::vector<glm::vec2> m_layerNorms{};
-
 	std::vector<glm::mat4> m_leafInstances{};
 
 	SparseSet<VertexLayer> m_layers{};
 
 	std::vector<VertexData> m_data{};
+
 	std::vector<unsigned int> m_indices{};
 
 	float m_time{};
@@ -33,9 +33,7 @@ private:
 	bool m_noiseEnabled{ true };
 	Noise4D m_noise{};
 
-
 	size_t m_layerCount{ 0 };
-
 
 	std::vector<glm::vec2> m_lastOffset{};
 

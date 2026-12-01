@@ -156,6 +156,11 @@ int main(int argc, char** argv)
 			{
 				window.setShouldClose(true);
 			}
+
+			if (key == GLFW_KEY_S && action == GLFW_PRESS)
+			{
+				renderer->switchShadowType();
+			}
 		});
 
 	window.setReshapeCallback([](int w, int h)
@@ -343,7 +348,7 @@ void initialize()
 	assembleMaterials();
 	Light light
 	{
-		.position = glm::vec3(20.0f, 30.0f, 20.0f),
+		.position = glm::vec3(40.0f, 60.0f, 40.0f),
 		.diffuse = glm::vec3(1.0f),
 		.ambient = glm::vec3(0.35f),
 		.specular = glm::vec3(1.0f)
@@ -356,10 +361,9 @@ void initialize()
 		.leaves = leaves,
 		.treeleaf = Mesh(Leaf{}),
 		.grass = Mesh{"grass.obj"},
-		.shader = {"shader.vert","shader.frag"},
-		.plantShader = {"plant.vert", "plant.frag"},
-		.instancedShader = {"shaderInst.vert", "shaderInst.frag"},
-		.leafShader = {"plant.vert", "leafShader.frag"},
+		.defaultShader = {.m_vertexFilePath = "uber.vert",.m_fragmentFilePath = "uber.frag", .m_preprocessors = {"DEFAULT"}},
+		.plantShader = {.m_vertexFilePath = "uber.vert",.m_fragmentFilePath = "uber.frag", .m_preprocessors = {"PLANT"}},
+		.leafShader = {.m_vertexFilePath = "uber.vert", .m_fragmentFilePath = "uber.frag", .m_preprocessors = {"LEAF"}},
 		.light = light,
 		.flowerSettings =
 		{
@@ -376,7 +380,7 @@ void initialize()
 	};
 
 	SceneBuilder builder(std::move(scene));
-	
+
 	auto result = builder.BuildScene();
 
 	trees = std::move(result.trees);
@@ -418,13 +422,6 @@ void display(Window& window, float deltaTime)
 	camera.setViewAngleAroundTarget(glm::radians(30.f), glm::radians(angle));
 	camera.reComputeView();
 	renderer->updateNoise(deltaTime);
-	renderer->draw(camera);
-
-	//Plant::updateNoiseTexture();
-	//plant.draw();
-	//flower.draw();
-
-	//treeItems.draw(camera);
-	//treeItems.runSim(deltaTime);
+	renderer->draw(camera, window.width(), window.height());
 
 }

@@ -27,6 +27,9 @@
     <ClCompile Include="SceneBuilder.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Shader.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="..\vcpkg.json" />
@@ -52,6 +55,21 @@
       <Filter>Resource Files</Filter>
     </None>
     <None Include="pickingShader.frag">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="uber.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="uber.frag">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="depth.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="depth.frag">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="depthInst.vert">
       <Filter>Resource Files</Filter>
     </None>
   </ItemGroup>

@@ -14,13 +14,16 @@ struct SceneBuilderConfig
 	Material ground, bark, leaves;
 	Mesh treeleaf;
 	Mesh grass;
-	std::pair<std::string_view, std::string_view> shader;
-	std::pair<std::string_view, std::string_view> plantShader;
-	std::pair<std::string_view, std::string_view> instancedShader;
-	std::pair<std::string_view, std::string_view> leafShader;
+
+	ShaderConfig defaultShader;
+	ShaderConfig plantShader;
+	ShaderConfig leafShader;
+
 	Light light;
 	FlowerConfig flowerSettings;
 };
+
+
 
 struct SceneBuilderResult
 {
@@ -55,7 +58,7 @@ private:
 	}
 
 	void setupPlants(Renderer* renderer, RenderPassID plantPass);
-	
+
 	void setupGround(Renderer* renderer, RenderPassID groundPass);
 
 	void setupTrees(Renderer& renderer, RenderPassID treePass, RenderPassID leafPass);
@@ -65,6 +68,6 @@ private:
 		m_flower->initialize();
 		m_grass->initialize();
 		renderer->initialize();
-		
+
 	}
 };

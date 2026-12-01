@@ -15,21 +15,20 @@ SceneBuilderResult SceneBuilder::BuildScene()
 	//shader config...
 
 	auto plantShader = r->addShader(m_config.plantShader);
-	auto groundShader = r->addShader(m_config.shader);
+	auto groundShader = r->addShader(m_config.defaultShader);
 	auto leafShader = r->addShader(m_config.leafShader);
+	r->addDepthShader("depth.vert", "depth.frag");
+	r->addDepthShaderInstanced("depthInst.vert", "depth.frag");
 	auto plantPass = r->addRenderPass(plantShader, RenderPassFlags::SendMaterials | RenderPassFlags::SendMaps | RenderPassFlags::SendAnimatedNoise);
 	auto groundPass = r->addRenderPass(groundShader, RenderPassFlags::SendMaterials | RenderPassFlags::SendMaps | RenderPassFlags::SendTextureScale);
 	auto treePass = r->addRenderPass(groundShader, RenderPassFlags::SendMaterials | RenderPassFlags::SendMaps | RenderPassFlags::SendTextureScale);
 	auto leafPass = r->addRenderPass(leafShader, RenderPassFlags::SendMaterials | RenderPassFlags::SendAnimatedNoise);
-
-	r->attachShadowSetup(groundPass);
 
 	setupLight(r.get());
 	setupPlants(r.get(), plantPass);
 	setupGround(r.get(), groundPass);
 	setupTrees(*r, treePass, leafPass);
 	initialize(r.get());
-
 
 	return SceneBuilderResult{ .trees = std::move(m_treeManager), .renderer = std::move(r) };
 }

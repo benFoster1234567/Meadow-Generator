@@ -25,7 +25,12 @@ public:
 	GLint getLocation() const { return m_location; }
 	GLuint getIndex() const { return m_index; }
 };
-
+struct ShaderConfig
+{
+	std::string m_vertexFilePath;
+	std::string m_fragmentFilePath;
+	std::vector<std::string> m_preprocessors;
+};
 class Shader
 {
 
@@ -36,6 +41,8 @@ class Shader
 		std::vector<GLuint>& indices,
 		std::unordered_map<std::string, GLint>& locations)
 	{
+		GLint activeUniformCount;
+
 		glGetProgramStageiv(program, shaderType, GL_ACTIVE_SUBROUTINE_UNIFORMS, &activeUniformCount);
 		if (activeUniformCount < 0 || static_cast<size_t>(activeUniformCount) != uniformNames.size())
 		{
@@ -200,8 +207,8 @@ public:
 	void setUInt(const char* name, unsigned int value) const
 	{
 		auto loc = glGetUniformLocation(m_program, name);
-		if (loc == -1)
-			std::cerr << "location not found for " + std::string(name) + "\n";
+		/*if (loc == -1)
+			std::cerr << "location not found for " + std::string(name) + "\n";*/
 		glUniform1ui(loc, value);
 	}
 
@@ -239,7 +246,11 @@ public:
 	//load from file --------------------------------------------------------------
 
 	bool loadShader(std::string_view vertexFilePath, std::string_view fragmentFilePath);
-
+	bool loadShader(std::string_view vertexFilePath, std::string_view fragmentFilePath, std::vector<std::string> preprocessors);
+	bool loadShader(ShaderConfig config)
+	{
+		return loadShader(config.m_vertexFilePath, config.m_fragmentFilePath, config.m_preprocessors);
+	}
 	bool loadShader(std::pair<std::string_view, std::string_view> filenames)
 	{
 		return loadShader(filenames.first, filenames.second);
