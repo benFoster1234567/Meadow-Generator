@@ -39,22 +39,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\vcpkg.json" />
-    <None Include="shader.frag">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="shader.vert">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="plant.vert">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="plant.frag">
-      <Filter>Resource Files</Filter>
-    </None>
     <None Include="leafShader.frag">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="shaderInst.vert">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="pickingShader.vert">
@@ -67,15 +52,6 @@
       <Filter>Resource Files</Filter>
     </None>
     <None Include="uber.frag">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="depth.vert">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="depth.frag">
-      <Filter>Resource Files</Filter>
-    </None>
-    <None Include="depthInst.vert">
       <Filter>Resource Files</Filter>
     </None>
   </ItemGroup>

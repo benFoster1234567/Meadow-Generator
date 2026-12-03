@@ -6,7 +6,7 @@
 #include <glm/ext/quaternion_float.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-class Camera
+class   Camera
 {
 	float m_width;
 	float m_height;
@@ -17,6 +17,11 @@ class Camera
 
 	glm::mat4 m_projectionMat{};
 	glm::mat4 m_viewMat{};
+
+	float m_yaw{};
+	float m_pitch{};
+
+	float m_distance{};
 	bool m_isDirty;
 	float m_fov{ 100 };
 public:
@@ -30,10 +35,14 @@ public:
 	glm::mat4 projection() const { return m_projectionMat; }
 	glm::mat4 view() const { return m_viewMat; }
 
+	float yaw() const { return m_yaw; }
+	float pitch() const { return m_pitch; }
+
 	void reComputeView()
 	{
 		m_viewMat = glm::lookAt(m_eye, m_target, m_up);
 	}
+
 
 	void changeView(const glm::vec3& eye, const glm::vec3& target, const glm::vec3& up)
 	{
@@ -50,14 +59,19 @@ public:
 		if (m_eye == m_target) return;
 
 		vec3 offset = distance * normalize(m_eye - m_target);
-
+		m_distance = distance;
 		m_eye = m_target + offset;
+	}
+
+	float viewDistance() const
+	{
+		return m_distance;
 	}
 
 	void changeFov(const float& fov)
 	{
 		m_fov = fov;
-		m_projectionMat = glm::perspective(glm::radians(60.0f), (GLfloat)m_width / m_height, 1.0f, m_fov);
+		m_projectionMat = glm::perspective(glm::radians(m_fov), (GLfloat)m_width / m_height, 1.0f, 100.f);
 		m_isDirty = true;
 
 	}
@@ -66,6 +80,9 @@ public:
 	{
 		using namespace glm;
 		float viewDistance = glm::length(m_eye - m_target);
+
+		m_yaw = yaw;
+		m_pitch = pitch;
 
 		const quat qPitch = angleAxis(-pitch, vec3(1.f, 0.f, 0.f)); // Rotate around X-axis
 		const quat qYaw = angleAxis(yaw, vec3(0.f, 1.f, 0.f)); // Rotate around Y-axis

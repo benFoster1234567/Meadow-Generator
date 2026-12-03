@@ -89,7 +89,7 @@ void Renderer::initialize()
 		throw std::runtime_error("Renderer has already been initialized");
 	}
 
-	m_noiseMap = m_noise.generateNoiseTexture(32, 12.f);
+	m_noiseMap = m_noise.generateNoiseTexture(32);
 
 	for (auto& s : m_shaders)
 	{
@@ -106,8 +106,17 @@ void Renderer::initialize()
 	{
 		m.initialize();
 	}
+
+
 	m_shadowFBO.setUpFBO();
-	generateJitterTexture(8, 4, 8);
+	generateJitterTexture(64, 4, 8);
+
+	for (auto& shader : m_shaders)
+	{
+
+		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
+		shader.bindTexture3D("offsetTex", 4, m_jitterTexture);
+	}
 }
 
 void Renderer::drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags)
@@ -151,51 +160,56 @@ void Renderer::drawRenderable(Renderable& renderable)
 	}
 }
 
+
 void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
 {
 	//shadow pass
 	float aspect = windowWidth / windowHeight;
-
-	float cameraRadius = 10.f;
+	float cameraRadius = std::clamp(camera.viewDistance(), 6.f, 50.f);
 
 	const glm::vec3 lightDir = glm::normalize(m_light.position);
 	const glm::mat4 lightView = glm::lookAt(lightDir * 50.f, glm::vec3(0.f), glm::vec3(0, 1, 0));
-	const glm::mat4 lightProjection = glm::ortho(-cameraRadius, cameraRadius, -cameraRadius, cameraRadius, 1.f, 120.f);
+	float far = 0;
+
+	far = (2 + (glm::radians(90.f) - camera.pitch())) * camera.viewDistance() * 8;
+
+	const glm::mat4 lightProjection = glm::ortho(-cameraRadius, cameraRadius, -cameraRadius, cameraRadius, 1.f, far);
 
 	const glm::mat4 shadowMatrix = m_shadowMatrix * lightProjection * lightView;
 
-	m_shadowFBO.bind();
-	m_shadowFBO.setViewport();
-	m_shadowFBO.enableCullFace();
-	m_shadowFBO.clearBuffer();
-	glEnable(GL_POLYGON_OFFSET_FILL);
-	glPolygonOffset(2.f, 10.0f);
-
-	for (size_t rp = 0; rp < m_renderPasses.size(); ++rp)
+	if (true)
 	{
-		const RenderPass& renderPass = m_renderPasses[rp];
-		auto& shader = m_shaders[renderPass.shader];
-		shader.useShader();
-		shader.setUInt("depth", 1);
-		shader.setMat4("view", lightView);
-		shader.setMat4("projection", lightProjection);
-		shader.setMat4("ShadowMatrix", shadowMatrix);
-		shader.setVec3("viewPosition", camera.eye());
-		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
-		for (size_t rid = 0; rid < renderPass.renderables.size(); ++rid)
+
+		m_shadowFBO.bind();
+		m_shadowFBO.setViewport();
+		m_shadowFBO.enableCullFace();
+		m_shadowFBO.clearBuffer();
+		glEnable(GL_POLYGON_OFFSET_FILL);
+		glPolygonOffset(2.f, 10.0f);
+
+		for (size_t rp = 0; rp < m_renderPasses.size(); ++rp)
 		{
-			Renderable& renderable = m_renderables[renderPass.renderables[rid]];
-			renderable.setupDraw();
-			shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
-			shader.setMat4("model", renderable.transform.matrix());
-			drawRenderable(renderable, shader, renderPass.flags);
+			const RenderPass& renderPass = m_renderPasses[rp];
+			auto& shader = m_shaders[renderPass.shader];
+			shader.useShader();
+			shader.setUInt("depth", 1);
+			shader.setMat4("view", lightView);
+			shader.setMat4("projection", lightProjection);
+			//shader.setVec3("viewPosition", camera.eye());
+			//shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
+			for (size_t rid = 0; rid < renderPass.renderables.size(); ++rid)
+			{
+				Renderable& renderable = m_renderables[renderPass.renderables[rid]];
+				renderable.setupDraw();
+				shader.setMat4("model", renderable.transform.matrix());
+				drawRenderable(renderable, shader, RenderPassFlags::SendAnimatedNoise);
+			}
 		}
+		glDisable(GL_POLYGON_OFFSET_FILL);
+		m_shadowFBO.unbind();
+		glDisable(GL_CULL_FACE);
+		glViewport(0, 0, windowWidth, windowHeight);
 	}
-	glDisable(GL_POLYGON_OFFSET_FILL);
-	glFlush();
-	m_shadowFBO.unbind();
-	glDisable(GL_CULL_FACE);
-	glViewport(0, 0, windowWidth, windowHeight);
 	//renderPass
 	for (size_t rp = 0; rp < m_renderPasses.size(); ++rp)
 	{
@@ -203,18 +217,19 @@ void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
 		auto& shader = m_shaders[renderPass.shader];
 		shader.useShader();
 
+		shader.setMat4("ShadowMatrix", shadowMatrix);
+
 		shader.setUInt("depth", 0);
 		shader.setVec3("offsetTexSize", m_jitterSize);
 		shader.setMat4("view", camera.view());
 		shader.setMat4("projection", camera.projection());
 		shader.setMat4("ShadowMatrix", shadowMatrix);
 		shader.setVec3("viewPosition", camera.eye());
-		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
-		shader.bindTexture("offsetTex", 4, m_jitterTexture);
-		shader.setFloat("radius", 0.001);
+		shader.setFloat("radius", 1.f / 512.f);
 		for (size_t rid = 0; rid < renderPass.renderables.size(); ++rid)
 		{
 			Renderable& renderable = m_renderables[renderPass.renderables[rid]];
+			shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
 			renderable.setupDraw();
 			shader.setMat4("model", renderable.transform.matrix());
 			drawRenderable(renderable, shader, renderPass.flags);

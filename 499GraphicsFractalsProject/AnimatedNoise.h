@@ -6,11 +6,11 @@
 class AnimatedNoise
 {
 public:
-	GLuint generateNoiseTexture(size_t size, float frequency)
+	GLuint generateNoiseTexture(size_t size)
 	{
 		m_size = size;
-		m_freq = frequency;
-		auto data = getNoiseData(size, frequency, 0);
+
+		auto data = getNoiseData(size, 0);
 		GLuint tex = 0;
 		glGenTextures(1, &tex);
 		glBindTexture(GL_TEXTURE_2D, tex);
@@ -31,7 +31,7 @@ public:
 	void updateNoiseTexture(float deltaTime)
 	{
 		m_time += deltaTime;
-		auto data = getNoiseData(m_size, m_freq, m_time);
+		auto data = getNoiseData(m_size, m_time);
 		glBindTexture(GL_TEXTURE_2D, m_tex);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m_size, m_size, GL_RED, GL_FLOAT, (GLfloat*)&data[0]);
 		glBindTexture(GL_TEXTURE_2D, 0);
@@ -41,11 +41,10 @@ public:
 private:
 	inline static Noise4D s_perlin;
 	size_t m_size{};
-	float m_freq{};
 	float m_time{ 0.f };
-	GLuint m_tex{0};
+	GLuint m_tex{ 0 };
 
-	std::vector<float> getNoiseData(size_t size, float frequency, float time)
+	std::vector<float> getNoiseData(size_t size, float time)
 	{
 		std::vector<float> data(size * size);
 

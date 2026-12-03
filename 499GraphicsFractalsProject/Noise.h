@@ -11,8 +11,13 @@
 
 class Noise4D
 {
+public:
+	static constexpr int periodBits = 8;
+	static constexpr int period = 1 << periodBits;
+	static constexpr int periodMask = periodBits - 1;
+private:
 
-	std::array<short int, 256> p{};
+	std::array<short int, period> p{};
 	std::random_device rd;
 	std::mt19937 g;
 
@@ -48,7 +53,7 @@ class Noise4D
 
 	glm::vec4 gradient(const glm::ivec4& target)
 	{
-		int h = p[p[p[p[target.x & 255] + target.y & 255] + target.z & 255] + target.w & 255];
+		int h = p[p[p[p[target.x & periodMask] + target.y & periodMask] + target.z & periodMask] + target.w & periodMask];
 		return gradients4D[h & 15];
 	}
 
@@ -115,7 +120,7 @@ public:
 		}
 
 		//interpolate w
-		float result = lerp(zInterp[0], zInterp[1], t);
+		float result = lerp(yInterp[0], yInterp[1], t);
 		//return result;
 		return std::clamp(result * 0.5f + 0.5f, 0.0f, 1.0f);
 	}

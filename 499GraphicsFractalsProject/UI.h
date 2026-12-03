@@ -4,13 +4,19 @@
 #include "imgui_impl_opengl3.h"
 #include <GLFW/glfw3.h>
 #include "Window.h"
-
+#include <algorithm>
+#include <numeric>
+#include <array>
+#include <utility>
+#include <string_view>
 #define GL_SILENCE_DEPRECATION
 
 class ImGuiElementBase
 {
 public:
 	virtual ~ImGuiElementBase() = default;
+
+	unsigned int comboId; //0 is not in a combo.
 
 	virtual void render() = 0;
 	virtual bool visible() const
@@ -154,22 +160,41 @@ struct Text : public ImGuiElementBase
 	}
 };
 
+struct ImGuiCombo
+{
+	std::string m_name;
+	unsigned int m_id;
+};
+
 class ImGuiUi
 {
 private:
 	bool show_demo_window{ false };
 	bool show_another_window{ false };
+
 	std::vector<std::unique_ptr<ImGuiElementBase>> elements{};
 
-	std::string m_windowTitle{ "imgui window" };
+	unsigned int m_nextComboId{ 1 };
+	std::vector <ImGuiCombo> m_combos{};
+
+	std::string m_windowTitle{ "Tree Mesh Settings" };
 
 	friend class ImGuiUiBuilder;
+
 
 public:
 
 	ImGuiUi() = default;
 
 	ImGuiUi(const std::string& windowTitle) : m_windowTitle{ windowTitle } {}
+
+	unsigned int addCombo(std::string_view name)
+	{
+		const unsigned int newId = m_nextComboId++;
+		m_combos.push_back(ImGuiCombo{ .m_name = std::string(name), .m_id = newId });
+
+		return newId;
+	}
 
 	void setup(Window& window)
 	{
@@ -191,7 +216,7 @@ public:
 		ImGui_ImplOpenGL3_Init(glsl_version);
 	}
 
-	ImGuiElementBase* addElement(std::unique_ptr<ImGuiElementBase> element)
+	ImGuiElementBase* addElement(std::unique_ptr<ImGuiElementBase> element, unsigned int comboId = 0)
 	{
 		elements.push_back(std::move(element));
 		return elements.back().get();
@@ -205,15 +230,54 @@ public:
 			return;
 		}
 
+		std::vector<int> stats{};
+		stats.resize(10, 0);
+		std::iota(stats.begin(), stats.end(), 0);
+
+
 		ImGui_ImplOpenGL3_NewFrame();
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		{
-			ImGui::Begin(m_windowTitle.c_str());
 
+		std::array < std::pair<std::string, std::string>, 6 > controls
+		{
+			std::pair<std::string, std::string>{"Pitch Up / Down", "[Up] [Down]"},
+			std::pair<std::string, std::string>{"Yaw Left / Right", "[Left] [Right]"},
+			std::pair<std::string, std::string>{"Zoom In / Out", "[pg up] [pg dn]"},
+			std::pair<std::string, std::string>{"Fov Increase / Decrease", "[home] [end]"},
+			std::pair<std::string, std::string>{"Quit", "[Q]"},
+			std::pair<std::string, std::string>{"Change Shadows", "[S]"}
+		};
+
+
+		if (ImGui::Begin(m_windowTitle.c_str()))
+		{
 			ImGuiIO& io = ImGui::GetIO();
 			ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
+
+			//if (ImGui::CollapsingHeader("Keyboard Controls"))
+			//{
+
+			//	ImGui::BeginTable("StaticStatsTable", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg);
+			//	ImGui::TableSetupColumn("Metric");
+			//	ImGui::TableSetupColumn("Value");
+			//	ImGui::TableHeadersRow();
+
+
+
+			//	for (const auto& c : controls) {
+			//		ImGui::TableNextRow();
+
+			//		ImGui::TableSetColumnIndex(0);
+			//		ImGui::Text("%s", c.first.c_str());
+			//		//ImGui::TextUnformatted(std::to_string(stat).c_str());
+			//		//ImGui::TextUnformatted("Pitch Up");
+			//		ImGui::TableSetColumnIndex(1);
+			//		ImGui::Text("%s", c.second.c_str());
+			//	}
+			//	ImGui::EndTable();
+			//}
 
 
 			for (auto& elem : elements)

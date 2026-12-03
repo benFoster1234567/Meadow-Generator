@@ -142,7 +142,6 @@ void TreeGenerator::addIndicesHelper(std::optional<VertexLayer> parent, VertexLa
 VertexLayer TreeGenerator::addLayer(std::optional<VertexLayer> parent, const glm::mat4& transform,
 	float girth, float noise, float textureHeight)
 {
-	// TODO: texture coords...
 	if (parent.has_value())
 	{
 		VertexLayer parentLayer = *parent;
@@ -227,11 +226,6 @@ static glm::mat4 computeLocalMatrix(const StackFrame& sf
 
 	glm::vec3 position = { sf.local[3] };
 
-	/*float offsetX = m_noise.compute(glm::vec4(10.f * position, 0.f));
-	float offsetY = m_noise.compute(glm::vec4(10.f * position, 10.f));*/
-
-	//glm::mat4 offsetMat = glm::translate(glm::mat4(1), glm::vec3{ offsetX, 0, offsetY });
-
 	if (sf.levels < levels)
 	{
 		outMat = outMat * offsetMatrix;
@@ -308,20 +302,14 @@ void TreeGenerator::generateExampleTree(glm::mat4 local, int levels, int n, floa
 		for (int j{}; j < sf.n; ++j)
 		{
 			theta += glm::radians(360.f / static_cast<float>(sf.n));
-
 			glm::vec3 position = { sf.local[3] };
+			glm::mat4 offsetMat = computeOffsetMatrix(sf, m_noise);
 
-			float offsetX = m_noise.compute(glm::vec4(10.f * position, 0.f));
-			float offsetY = m_noise.compute(glm::vec4(10.f * position, 10.f));
-
-			glm::mat4 offsetMat = glm::translate(glm::mat4(1), glm::vec3{ offsetX, 0, offsetY });
 			sf.local = computeLocalMatrix(sf, offsetMat, levels, radX);
 			sf.girth = computeGirth(sf, 0.87, 0.15);
 
 			int branchCount = sf.levels > levels * 4 / 5 ? 4 : 1;
 			sf.parent = addLayer(sf.parent, sf.local, sf.girth, noiseScale, textureHeight);
-			//=sf.stride = sf.stride / 2;
-
 
 			if (j > sf.n * 2 / 3)
 			{
@@ -415,160 +403,3 @@ Mesh TreeGenerator::getMesh()
 
 	return m;
 }
-//
-//void generateExampleTree(glm::mat4 local, int levels, int n, glm::vec3 scale, float deltaX, float deltaZ, float stride, float noiseScale, float textureHeight)
-//{
-//	cleanup();
-//
-//	size_t vertexCount = 0;
-//	VertexLayer parent = addLayer(std::nullopt, local * glm::scale(glm::mat4(1), scale), noiseScale, textureHeight);
-//
-//	if (levels <= 0)
-//	{
-//		return;
-//	}
-//
-//	struct StackFrame
-//	{
-//		VertexLayer parent;
-//		glm::mat4 local;
-//		int levels;
-//		int n;
-//		glm::vec3 scale;
-//		float deltaX;
-//		float deltaZ;
-//		float stride;
-//	};
-//
-//	std::vector<StackFrame> stack{};
-//
-//	{
-//		StackFrame s = {
-//			.parent = parent,
-//			.local = local,
-//			.levels = levels,
-//			.n = n,
-//			.scale = scale,
-//			.deltaX = deltaX,
-//			.deltaZ = deltaZ,
-//			.stride = stride
-//		};
-//		stack.push_back(s);
-//	}
-//
-//
-//	while (!stack.empty())
-//	{
-//		StackFrame sf = stack.back();
-//		stack.pop_back();
-//
-//		if (sf.levels < 1)
-//		{
-//			continue;
-//		}
-//
-//		sf.parent = addLayer(sf.parent, sf.local * glm::scale(glm::mat4(1), sf.scale), noiseScale, textureHeight);
-//		float radX = sf.stride / sf.deltaX;
-//		float theta = Random::nextFloat();
-//
-//		float scaleFactor = 0.2f;
-//		for (int j{}; j < sf.n; ++j)
-//		{
-//
-//			theta += glm::radians(360.f / static_cast<float>(sf.n));
-//
-//			glm::mat4 tPivotInvX = glm::translate(glm::mat4(1), glm::vec3(-sf.deltaX, 0, 0));
-//			glm::mat4 tPivotInvZ = glm::translate(glm::mat4(1), glm::vec3(0, 0, -sf.deltaZ));
-//			glm::mat4 tPivotX = glm::translate(glm::mat4(1), glm::vec3(sf.deltaX, 0, 0));
-//			glm::mat4 tPivotZ = glm::translate(glm::mat4(1), glm::vec3(0, 0, sf.deltaZ));
-//
-//			glm::mat4 rotX = glm::rotate(glm::mat4(1), radX, { 0,0,1 });
-//			glm::mat4 rotZ = glm::rotate(glm::mat4(1), radX, { 1,0,0 });
-//
-//			glm::vec3 position = { sf.local[3] };
-//
-//			float offsetX = m_noise.compute(glm::vec4(10.f * position, 0.f));
-//			float offsetY = m_noise.compute(glm::vec4(10.f * position, 10.f));
-//
-//			glm::mat4 offsetMat = glm::translate(glm::mat4(1), glm::vec3{ offsetX, 0,offsetY });
-//
-//			if (sf.levels < levels)
-//			{
-//				sf.local = sf.local * offsetMat;
-//			}
-//
-//			sf.local = sf.local * (tPivotInvX * rotX * tPivotX);
-//			sf.local = sf.local * (tPivotInvZ * rotZ * tPivotZ);
-//
-//			float t = static_cast<float>(j + 1) / static_cast<float>(sf.n + 1);
-//
-//			scaleFactor = 0.2f + 1 / (10 * (2 * t * glm::sqrt(t) + 0.1f));
-//
-//			constexpr float minGirth = 0.1f;
-//
-//			glm::vec3 scaleTemp{};
-//
-//			if (glm::length(sf.scale) < minGirth)
-//			{
-//				scaleTemp = sf.scale;
-//			}
-//			else
-//			{
-//				scaleTemp = sf.scale * scaleFactor;
-//			}
-//
-//			int branchCount = sf.levels > levels * 4 / 5 ? 4 : 1;
-//			sf.parent = addLayer(sf.parent, sf.local * glm::scale(glm::mat4(1), scaleTemp), noiseScale, textureHeight);
-//
-//			if (j > sf.n * 2 / 3)
-//			{
-//				float d = Random::nextFloat(-20.f, 45.f) + 90.f;
-//				theta += glm::radians(360.f / static_cast<float>(branchCount));
-//
-//				glm::vec3 axis = glm::normalize(glm::vec3(Random::nextFloat(), 0, Random::nextFloat()));
-//
-//				for (int i{}; i < 2; i++)
-//				{
-//					StackFrame s = { .parent = sf.parent, .local = sf.local * glm::rotate(glm::mat4(1), theta * (1 + i), {0,1,0}) * glm::rotate(glm::mat4(1), glm::radians(90.f), glm::vec3(1,0,0)),
-//						.levels = sf.levels - 1,
-//						.n = std::max(sf.n * 2 / 3, 1),
-//						.scale = scaleTemp,
-//						.deltaX = sf.deltaX / 3,
-//						.deltaZ = sf.deltaZ * 2 / 3 - 0.1f,
-//						.stride = sf.stride / 2
-//					};
-//					stack.push_back(s);
-//				}
-//
-//			}
-//
-//			if (j == sf.n - 1)
-//			{
-//
-//				glm::vec3 axis = glm::normalize(glm::vec3(Random::nextFloat(), 0, Random::nextFloat()));
-//
-//				for (int i{}; i < branchCount; i++)
-//				{
-//					float d = Random::nextFloat(-90.f, 90.f);
-//					StackFrame s = {
-//						.parent = sf.parent,
-//						.local = sf.local * glm::rotate(glm::mat4(1), glm::radians(d), axis),
-//						.levels = sf.levels - 1,
-//						.n = std::max(sf.n * 2 / 3, 1),
-//						.scale = scaleTemp,
-//						.deltaX = sf.deltaX / 2,
-//						.deltaZ = sf.deltaZ / 2,
-//						.stride = sf.stride / 2
-//					};
-//					stack.push_back(s);
-//				}
-//
-//				if (sf.levels < 2 || sf.n <= 1)
-//				{
-//					m_leafInstances.push_back(sf.local);
-//				}
-//			}
-//		}
-//
-//	}
-//}

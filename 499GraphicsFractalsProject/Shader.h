@@ -230,6 +230,16 @@ public:
 		setInt(name, slot);
 	}
 
+	void bindTexture3D(const char* name, size_t slot, GLuint texture) const
+	{
+		glActiveTexture(GL_TEXTURE0 + slot);
+		glBindTexture(GL_TEXTURE_3D, texture);
+
+		useShader();
+
+		setInt(name, slot);
+	}
+
 	void setMaterial(Material material, bool sendMaps = true) const
 	{
 		setVec3("material.ambient", material.ambient);

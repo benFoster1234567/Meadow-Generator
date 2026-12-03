@@ -167,17 +167,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\vcpkg.json" />
-    <None Include="depth.frag" />
-    <None Include="depth.vert" />
-    <None Include="depthInst.vert" />
     <None Include="leafShader.frag" />
     <None Include="pickingShader.frag" />
     <None Include="pickingShader.vert" />
-    <None Include="plant.frag" />
-    <None Include="plant.vert" />
-    <None Include="shader.frag" />
-    <None Include="shader.vert" />
-    <None Include="shaderInst.vert" />
     <None Include="uber.frag" />
     <None Include="uber.vert" />
   </ItemGroup>

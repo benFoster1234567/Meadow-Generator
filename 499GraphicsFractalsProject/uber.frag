@@ -72,26 +72,50 @@ vec3 overlay(vec3 base, vec3 blend)
 float getShadow()
 {
 	float shadow = 1.0;
-//#ifdef DEFAULT
+
 #ifdef SHADOW
     float sum =  0;
 	switch(shadowType)
 	{
+
+
 	case 0: //basic
+
+
 		shadow = textureProj(ShadowMap, ShadowCoord);
 	break;
+
+
 	case 1: //PCF
-		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(-1, -1));
-		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(-1, 1));
-		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(1, 1));
-		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(1, -1));
-		shadow = sum / 4;	
+
+		int offset = 2;
+
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(-offset, -offset));
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(-offset,  offset));
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2( offset,  offset));
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2( offset, -offset));
+
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(0, -offset));
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2(0,  offset));
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2( -offset, 0));
+		sum += textureProjOffset(ShadowMap, ShadowCoord, ivec2( offset, 0));
+
+		shadow = sum / 8;	
+		
+		//if (shadow > 0.9999) shadow = 1;
+
 	break;
+
+
 	case 2: //randomSampling
+
+
 		ivec3 offsetCoord;
+		offsetCoord.xy = ivec2( mod( gl_FragCoord.xy, offsetTexSize.xy ) );
 		int samplesDiv2 = int(offsetTexSize.z);
 		vec4 sc = ShadowCoord;
 		sum = 0;
+		
 		for (int i = 0; i < 4; ++i)
 		{
 			offsetCoord.z = i;
@@ -101,7 +125,9 @@ float getShadow()
 			sc.xy = ShadowCoord.xy + offsets.zw;
 			sum += textureProj(ShadowMap, sc);
 		}
+		
 		shadow = sum / 8.0;
+		
 		if (shadow != 1.0 && shadow != 0.0)
 		{
 			for (int i = 4; i < samplesDiv2; i++)
@@ -114,8 +140,9 @@ float getShadow()
 				sc.xy = ShadowCoord.xy + offsets.zw;
 				sum+=textureProj(ShadowMap, sc);
 			}
-		shadow = sum / float(samplesDiv2 * 2.0);
+			shadow = sum / float(samplesDiv2 * 2.0);
 		}
+	
 	break;
 	}
 #endif
@@ -208,6 +235,8 @@ void main()
 		vec3 difSpec = blinnPhongDiffSpec(c, N);
 
 		out_Color = vec4((ambient + getShadow()*difSpec), 1.0);
+		
 #endif
+	
 	}
 }

@@ -81,6 +81,7 @@ constexpr RenderPassFlags operator|(RenderPassFlags a, RenderPassFlags b) noexce
 struct RenderPass
 {
 	ShaderID shader{};
+	bool isInstanced{};
 	RenderPassFlags flags{ RenderPassFlags::None };
 	std::vector<RenderableID> renderables{};
 };
@@ -136,10 +137,10 @@ public:
 	void attachRenderableToRenderPass(RenderPassID pass, RenderableID renderable);
 	MeshLoaderID getRenderableMesh(RenderableID renderable) { return m_renderables[renderable].mesh; }
 
-	RenderPassID addRenderPass(ShaderID shader, RenderPassFlags flags = RenderPassFlags::SendMaterials)
+	RenderPassID addRenderPass(ShaderID shader, bool isInstanced, RenderPassFlags flags = RenderPassFlags::SendMaterials)
 	{
 		RenderPassID id = m_renderPasses.size();
-		RenderPass renderPass{ .shader = shader, .flags = flags };
+		RenderPass renderPass{ .shader = shader, .isInstanced = isInstanced, .flags = flags };
 		m_renderPasses.push_back(renderPass);
 
 		return id;
@@ -151,6 +152,8 @@ public:
 		unsigned int count = static_cast<unsigned int>(ShadowType::Count);
 		m_selectedShadowType = static_cast<ShadowType>(current % count);
 	}
+
+	unsigned int shadowType() const { return static_cast<unsigned int>(m_selectedShadowType); }
 
 	MeshLoaderID loadMesh(const Mesh& mesh);
 	MeshLoaderID loadMeshInstanced(const Mesh& mesh);
@@ -185,8 +188,6 @@ private:
 	void generateJitterTexture(int size, int samplesU, int samplesV)
 	{
 		using namespace glm;
-
-
 		int samples = samplesU * samplesV;
 		m_jitterSize = { size,size,samples / 2 };
 		int bufSize = size * size * samples * 2;

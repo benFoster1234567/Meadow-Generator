@@ -46,13 +46,15 @@ Camera camera{ 1000,700 };
 
 TreeItemPicker treeItems{};
 
-float cameraSpeed{ 0.f };
-
+float cameraRotSpeed{ 40.f };
+float cameraZoomSpeed{ 0.25f };
+float camFovSpeed{ .5f };
 
 std::unique_ptr<Renderer> renderer{};
 std::unique_ptr<TreeManager> trees{};
 
 bool loading = false;
+bool numLockEnabled = true;
 
 //SIMD?
 #define GLM_FORCE_INTRINSICS
@@ -74,7 +76,6 @@ int levels = 5;
 float deltaX{}, stride{};
 GLuint loadTexture(const char* fileName);
 void initialize();
-void setupScene();
 void generatePlants();
 void display(Window& window, float deltaTime);
 void setUpTreeControls(ImGuiUi& ui, size_t defaultN, float defaultStride, glm::vec2 defaultDelta, size_t defaultLevels);
@@ -122,36 +123,26 @@ int main(int argc, char** argv)
 	int leafStride = 0;
 
 	auto* text = static_cast<Text*>(ui.addElement(std::make_unique<Text>("")));
+	/*auto* slider = ui.addElement(std::make_unique<SliderFloat>(cameraSpeed, "Camera Orbit Speed", 0.f, 20.f, std::function([](float speed) { cameraSpeed = speed; })));*/
 
-	auto* slider = ui.addElement(std::make_unique<SliderFloat>(cameraSpeed, "Camera Orbit Speed", 0.f, 20.f, std::function([](float speed) { cameraSpeed = speed; })));
-
-	slider->setVisibility(false);
+	//slider->setVisibility(false);
 	text->setVisibility(true);
 
-	auto animateLoading = [text](std::string_view str, float deltaTime)
+	float deltaTime = 0;
+
+	struct
+	{
+		float yaw = 0, pitch = 45, zoom = 10, fov = 70;
+	}
+	camSettings{};
+	camera.changeViewDistance(camSettings.zoom);
+	camera.changeFov(camSettings.fov);
+	camera.setViewAngleAroundTarget(glm::radians(camSettings.pitch), glm::radians(camSettings.yaw));
+	camera.reComputeView();
+	window.setKeyCallback([&window, &deltaTime, &camSettings](int key, int scancode, int action, int mods)
 		{
-			char frames[4] = { '\\', '|', '/', '-' };
+			numLockEnabled = (mods & GLFW_MOD_NUM_LOCK) != 0;
 
-			static unsigned int frame = 0;
-			static float timer = .5f;
-			timer = timer - deltaTime;
-
-			if (timer < 0)
-			{
-				frame = (frame + 1) % 4;
-				timer = .5f;
-			}
-
-			std::string s = "";
-			s.push_back(frames[frame]);
-			s += " ";
-			s += str;
-
-			text->str = s;
-		};
-
-	window.setKeyCallback([&window](int key, int scancode, int action, int mods)
-		{
 			if (key == GLFW_KEY_Q && action == GLFW_PRESS)
 			{
 				window.setShouldClose(true);
@@ -160,6 +151,7 @@ int main(int argc, char** argv)
 			if (key == GLFW_KEY_S && action == GLFW_PRESS)
 			{
 				renderer->switchShadowType();
+				std::cout << renderer->shadowType();
 			}
 		});
 
@@ -177,15 +169,64 @@ int main(int argc, char** argv)
 
 	glClearColor(0.72f, 0.75f, 0.92f, 1.0f);
 
-	int lock = 0;
-	std::thread setupThread(generatePlants);
-	lock = 1;
-
 	//setupScene();
 
 	while (!window.shouldClose())
 	{
-		float deltaTime = window.deltaTime();
+		deltaTime = window.deltaTime();
+		GLFWwindow* w = window.m_window;
+
+		bool camChanged = false;
+
+		if (glfwGetKey(w, GLFW_KEY_LEFT) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_4) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.yaw += deltaTime * cameraRotSpeed;
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_RIGHT) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_6) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.yaw -= deltaTime * cameraRotSpeed;
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_UP) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_8) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.pitch = std::clamp(camSettings.pitch + deltaTime * cameraRotSpeed, 0.f, 90.f);
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_DOWN) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_2) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.pitch = std::clamp(camSettings.pitch - deltaTime * cameraRotSpeed, 0.f, 90.f);
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_PAGE_UP) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_9) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.zoom = std::min(100.f, camSettings.zoom + cameraZoomSpeed);
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_PAGE_DOWN) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_3) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.zoom = std::max(5.f, camSettings.zoom - cameraZoomSpeed);
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_HOME) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_7) == GLFW_PRESS && !numLockEnabled)) {
+			//camSettings.fov = camSettings.fov + camFovSpeed;
+			camSettings.fov = std::clamp(camSettings.fov + camFovSpeed, 10.f, 120.f);
+			camChanged = true;
+		}
+
+		if (glfwGetKey(w, GLFW_KEY_END) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_1) == GLFW_PRESS && !numLockEnabled)) {
+			camSettings.fov = std::clamp(camSettings.fov - camFovSpeed, 10.f, 120.f);
+			camChanged = true;
+		}
+
+		if (camChanged)
+		{
+			camera.setViewAngleAroundTarget(glm::radians(camSettings.pitch), glm::radians(camSettings.yaw));
+			camera.changeViewDistance(camSettings.zoom);
+			camera.changeFov(camSettings.fov);
+			camera.reComputeView();
+		}
+
 		DebugHandler::instance().tick(deltaTime);
 
 		int levelsTemp = levels;
@@ -202,35 +243,14 @@ int main(int argc, char** argv)
 			treeItems.disable();
 		}
 
-		if (!isInitialized.load())
-		{
-			animateLoading("Loading...", window.deltaTime());
-		}
-
-		else
-		{
-			if (setupThread.joinable())
-			{
-				setupThread.join();
-				std::cout << "joined\n";
-				text->setVisibility(false);
-				slider->setVisibility(true);
-				//plant.initialize();
-				//flower.initialize();
-			}
-
-			display(window, deltaTime);
-		}
+		display(window, deltaTime);
 
 		ui.renderFrame(window);
 		window.pollEvents();
 		window.swapBuffers();
 
 	}
-	if (setupThread.joinable())
-	{
-		setupThread.join();
-	}
+
 	return 0;
 }
 
@@ -280,7 +300,12 @@ void setUpTreeControls(ImGuiUi& ui, size_t defaultN, float defaultStride, glm::v
 
 		}));
 
-	ui.addElement(std::make_unique<CheckBox>("Enable Apple Picking", [](bool on) {enableApples = on; }));
+}
+
+static void setupShaderConfigControls(ImGuiUi& ui)
+{
+	auto shadingControls = ui.addCombo("Shading");
+
 }
 
 GLuint loadTexture(const char* fileName)
@@ -393,10 +418,7 @@ void initialize()
 
 	glViewport(0, 0, 1000, 700);
 
-	camera.changeViewDistance(10);
-	camera.setViewAngleAroundTarget(glm::radians(30.f), glm::radians(10.f));
 	camera.onWindowResize(static_cast<float>(1000), static_cast<float>(700));
-	camera.reComputeView();
 }
 
 void generatePlants()
@@ -415,12 +437,6 @@ void generatePlants()
 
 void display(Window& window, float deltaTime)
 {
-	static float angle = 0.f;
-
-	angle += cameraSpeed * deltaTime;
-
-	camera.setViewAngleAroundTarget(glm::radians(30.f), glm::radians(angle));
-	camera.reComputeView();
 	renderer->updateNoise(deltaTime);
 	renderer->draw(camera, window.width(), window.height());
 

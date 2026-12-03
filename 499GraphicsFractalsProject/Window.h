@@ -8,13 +8,12 @@ class Window
 {
 private:
 
-	static constexpr int VSync = 0;
+	static constexpr int VSync = 1;
 	unsigned int m_width{};
 	unsigned int m_height{};
 	float m_time{};
 	std::string m_title{};
 
-	GLFWwindow* m_window{ nullptr };
 
 	std::function<void(int, int, int, int)> m_onKey{};
 	std::function<void(int, int)> m_onReshape{};
@@ -22,6 +21,7 @@ private:
 	friend class ImGuiUi;
 
 public:
+	GLFWwindow* m_window{ nullptr };
 	Window() = default;
 
 	Window(unsigned int width, unsigned int height)
@@ -32,7 +32,7 @@ public:
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
 		glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-		m_window = glfwCreateWindow(width, height, "Hello World", NULL, NULL);
+		m_window = glfwCreateWindow(width, height, "Meadow Simulator", NULL, NULL);
 		if (!m_window)
 		{
 			glfwTerminate();

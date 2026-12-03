@@ -84,7 +84,7 @@ public:
 
 	size_t addComponent(MeshLoaderID mesh, const glm::mat4& transform, Material material, RenderPassID passID);
 
-	
+
 
 	void addComponent(ModelComponent c);
 

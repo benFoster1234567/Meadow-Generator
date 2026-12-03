@@ -44,7 +44,7 @@ public:
 		GLfloat border[] = { 1.0f, 0.0f, 0.0f, 0.0f };
 		glGenTextures(1, &m_depthMapTexture);
 		glBindTexture(GL_TEXTURE_2D, m_depthMapTexture);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, m_width, m_height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, NULL);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, m_width, m_height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_BYTE, NULL);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
@@ -121,6 +121,6 @@ public:
 private:
 	GLuint m_shadowMapFBO{ 0 };
 	GLuint m_depthMapTexture{ 0 };
-	const unsigned int m_width = 4096;
-	const unsigned int m_height = 4096;
+	const unsigned int m_width = 2048;
+	const unsigned int m_height = 2048;
 };
