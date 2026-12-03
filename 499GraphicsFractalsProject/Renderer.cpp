@@ -107,6 +107,7 @@ void Renderer::initialize()
 		m.initialize();
 	}
 	m_shadowFBO.setUpFBO();
+	generateJitterTexture(8, 4, 8);
 }
 
 void Renderer::drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags)
@@ -201,12 +202,16 @@ void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
 		const RenderPass& renderPass = m_renderPasses[rp];
 		auto& shader = m_shaders[renderPass.shader];
 		shader.useShader();
+
 		shader.setUInt("depth", 0);
+		shader.setVec3("offsetTexSize", m_jitterSize);
 		shader.setMat4("view", camera.view());
 		shader.setMat4("projection", camera.projection());
 		shader.setMat4("ShadowMatrix", shadowMatrix);
 		shader.setVec3("viewPosition", camera.eye());
 		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
+		shader.bindTexture("offsetTex", 4, m_jitterTexture);
+		shader.setFloat("radius", 0.001);
 		for (size_t rid = 0; rid < renderPass.renderables.size(); ++rid)
 		{
 			Renderable& renderable = m_renderables[renderPass.renderables[rid]];

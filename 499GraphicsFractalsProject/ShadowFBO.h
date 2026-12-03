@@ -2,7 +2,7 @@
 #include <GL/glew.h>
 #include <IL/il.h>
 #include <glm/ext/matrix_float4x4.hpp>
-#include "../499GraphicsFractalsProject/GLDebugHandler.h"
+#include "GLDebugHandler.h"
 
 
 

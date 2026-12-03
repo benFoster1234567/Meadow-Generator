@@ -13,7 +13,7 @@
 #include "RendererIDs.h"
 #include "Renderable.h"
 #include "AnimatedNoise.h"
-
+#include "Random.h"
 
 /*
  *
@@ -180,9 +180,59 @@ private:
 
 	std::vector<Shader> m_shaders{};
 
-	GLuint generateJitterTexture(int size, int samplesU, int samplesV)
+	GLuint m_jitterTexture{};
+	glm::vec3 m_jitterSize{};
+	void generateJitterTexture(int size, int samplesU, int samplesV)
 	{
+		using namespace glm;
 
+
+		int samples = samplesU * samplesV;
+		m_jitterSize = { size,size,samples / 2 };
+		int bufSize = size * size * samples * 2;
+		float* data = new float[bufSize];
+
+		for (int i = 0; i < size; i++) {
+			for (int j = 0; j < size; j++) {
+				for (int k = 0; k < samples; k += 2) {
+					int x1, y1, x2, y2;
+					x1 = k % (samplesU);
+					y1 = (samples - 1 - k) / samplesU;
+					x2 = (k + 1) % samplesU;
+					y2 = (samples - 1 - k - 1) / samplesU;
+
+					vec4 v;
+					// Center on grid and jitter
+					v.x = (x1 + 0.5f) + Random::nextFloat(-.5f, .5f);
+					v.y = (y1 + 0.5f) + Random::nextFloat(-.5f, .5f);
+					v.z = (x2 + 0.5f) + Random::nextFloat(-.5f, .5f);
+					v.w = (y2 + 0.5f) + Random::nextFloat(-.5f, .5f);
+
+					// Scale between 0 and 1
+					v.x /= samplesU;
+					v.y /= samplesV;
+					v.z /= samplesU;
+					v.w /= samplesV;
+
+					// Warp to disk
+					int cell = ((k / 2) * size * size + j * size + i) * 4;
+					data[cell + 0] = sqrtf(v.y) * cosf(2 * glm::pi<float>() * v.x);
+					data[cell + 1] = sqrtf(v.y) * sinf(2 * glm::pi<float>() * v.x);
+					data[cell + 2] = sqrtf(v.w) * cosf(2 * glm::pi<float>() * v.z);
+					data[cell + 3] = sqrtf(v.w) * sinf(2 * glm::pi<float>() * v.z);
+				}
+			}
+		}
+
+		glActiveTexture(GL_TEXTURE1);
+
+		glGenTextures(1, &m_jitterTexture);
+
+		glBindTexture(GL_TEXTURE_3D, m_jitterTexture);
+		glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA32F, size, size, samples / 2, 0, GL_RGBA, GL_FLOAT, data);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		delete[] data;
 	}
 
 	RendererState m_state = RendererState::Configure;

@@ -111,7 +111,7 @@ public:
 				m_treeMeshSettings.local
 				, m_treeMeshSettings.levels
 				, m_treeMeshSettings.n
-				, { 2,2,2 }
+				, 2.f
 				, m_treeMeshSettings.deltaX
 				, m_treeMeshSettings.deltaZ
 				, m_treeMeshSettings.stride
@@ -163,7 +163,7 @@ public:
 		TreeGenerator t{ 1,8 };
 		std::vector<glm::mat4> newLeafInstances{};
 
-		const size_t maxLeafInstances = 8000;
+		const size_t maxLeafInstances = 80000;
 		size_t projectedLeafCount = t.computeLeafCountProjected(m_treeMeshSettings.levels, m_treeMeshSettings.n) * m_treeInstanceSettings.count;
 
 		size_t leafStride = 1;
@@ -179,7 +179,7 @@ public:
 				m_treeMeshSettings.local
 				, m_treeMeshSettings.levels
 				, m_treeMeshSettings.n
-				, { 2,2,2 }
+				, 2.f
 				, m_treeMeshSettings.deltaX
 				, m_treeMeshSettings.deltaZ
 				, m_treeMeshSettings.stride

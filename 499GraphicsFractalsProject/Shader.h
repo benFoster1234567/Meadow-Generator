@@ -249,6 +249,11 @@ public:
 	bool loadShader(std::string_view vertexFilePath, std::string_view fragmentFilePath, std::vector<std::string> preprocessors);
 	bool loadShader(ShaderConfig config)
 	{
+		for (auto& p : config.m_preprocessors)
+		{
+			std::cout << "#define " << p << "\n";
+		}
+
 		return loadShader(config.m_vertexFilePath, config.m_fragmentFilePath, config.m_preprocessors);
 	}
 	bool loadShader(std::pair<std::string_view, std::string_view> filenames)

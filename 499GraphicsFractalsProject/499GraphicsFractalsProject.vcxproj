@@ -159,8 +159,10 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Plant.cpp" />
+    <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="SceneBuilder.cpp" />
     <ClCompile Include="Shader.cpp" />
+    <ClCompile Include="TreeGenerator.cpp" />
     <ClCompile Include="TreeItemPicker.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -180,7 +182,6 @@
     <None Include="uber.vert" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\RendererLibrary\ShadowFBO.h" />
     <ClInclude Include="AnimatedNoise.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="Collider.h" />
@@ -197,8 +198,12 @@
     <ClInclude Include="Plant.h" />
     <ClInclude Include="Mesh.h" />
     <ClInclude Include="Random.h" />
+    <ClInclude Include="Renderable.h" />
+    <ClInclude Include="Renderer.h" />
+    <ClInclude Include="RendererIDs.h" />
     <ClInclude Include="SceneBuilder.h" />
     <ClInclude Include="Shader.h" />
+    <ClInclude Include="ShadowFBO.h" />
     <ClInclude Include="SparseSet.h" />
     <ClInclude Include="Transform.h" />
     <ClInclude Include="TreeController.h" />
@@ -220,11 +225,6 @@
     <Image Include="leaf_diff.png" />
     <Image Include="leaf_spec.png" />
     <Image Include="stemDiff.png" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\RendererLibrary\RendererLibrary.vcxproj">
-      <Project>{B8D7D1E8-53CA-4B5A-9B9F-7C4AFB9EA1B2}</Project>
-    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

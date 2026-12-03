@@ -1,4 +1,9 @@
 #version 430 core
+
+
+
+
+#define SHADOW
 struct Material 
 {
 	vec3 ambient;
@@ -23,9 +28,8 @@ layout (location = 0) out vec4 out_Color;
 uniform vec3 viewPosition;
 uniform Light light;
 uniform Material material;
-#endif
 
-#ifdef LEAF
+#elif defined(LEAF)
 layout (location = 0) in vec3 in_Position;
 layout (location = 1) in vec3 in_Normal;
 layout (location = 2) in vec3 in_Color;
@@ -33,9 +37,8 @@ layout (location = 0) out vec4 out_Color;
 uniform vec3 viewPosition;
 uniform Light light;
 uniform Material material;
-#endif
 
-#ifdef DEFAULT
+#elif defined(DEFAULT)
 layout (location = 0) in vec3 in_Position;
 layout (location = 1) in vec3 in_Normal;
 layout (location = 2) in vec2 in_TexCoord0;
@@ -43,15 +46,21 @@ layout (location = 3) in vec3 in_Color;
 layout (location = 0) out vec4 out_Color;
 uniform sampler2D diffuseMap;
 uniform sampler2D specularMap;
-in vec4 ShadowCoord;
-uniform sampler2DShadow ShadowMap;
 uniform vec3 viewPosition;
 uniform Light light;
 uniform Material material;
 #endif
 
-uniform unsigned int depth;
-uniform unsigned int shadowType;
+// for shadows
+#ifdef SHADOW
+in vec4 ShadowCoord;
+uniform sampler2DShadow ShadowMap;
+uniform uint shadowType;
+uniform uint depth;
+uniform vec3 offsetTexSize;
+uniform sampler3D offsetTex;
+uniform float radius;
+#endif
 
 vec3 overlay(vec3 base, vec3 blend)
 {
@@ -63,7 +72,8 @@ vec3 overlay(vec3 base, vec3 blend)
 float getShadow()
 {
 	float shadow = 1.0;
-#ifdef DEFAULT
+//#ifdef DEFAULT
+#ifdef SHADOW
     float sum =  0;
 	switch(shadowType)
 	{
@@ -78,7 +88,34 @@ float getShadow()
 		shadow = sum / 4;	
 	break;
 	case 2: //randomSampling
-		
+		ivec3 offsetCoord;
+		int samplesDiv2 = int(offsetTexSize.z);
+		vec4 sc = ShadowCoord;
+		sum = 0;
+		for (int i = 0; i < 4; ++i)
+		{
+			offsetCoord.z = i;
+			vec4 offsets = texelFetch(offsetTex,offsetCoord,0) * radius * ShadowCoord.w;
+			sc.xy = ShadowCoord.xy + offsets.xy;
+			sum += textureProj(ShadowMap, sc);
+			sc.xy = ShadowCoord.xy + offsets.zw;
+			sum += textureProj(ShadowMap, sc);
+		}
+		shadow = sum / 8.0;
+		if (shadow != 1.0 && shadow != 0.0)
+		{
+			for (int i = 4; i < samplesDiv2; i++)
+			{
+				offsetCoord.z = i;
+				vec4 offsets = texelFetch(offsetTex, offsetCoord,0) *
+				radius * ShadowCoord.w;
+				sc.xy = ShadowCoord.xy + offsets.xy;
+				sum+=textureProj(ShadowMap, sc);
+				sc.xy = ShadowCoord.xy + offsets.zw;
+				sum+=textureProj(ShadowMap, sc);
+			}
+		shadow = sum / float(samplesDiv2 * 2.0);
+		}
 	break;
 	}
 #endif
@@ -143,38 +180,34 @@ vec3 blinnPhongDiffSpec(vec3 c, vec3 N)
 
 void main() 
 {
-if (depth == 0)
-{
-	vec3 N = gl_FrontFacing ? normalize(in_Normal) : -normalize(in_Normal);
-#ifdef PLANT
-	vec3 c = in_Color.rgb;
-	vec3 ambient = material.ambient * light.ambient * c;
-	vec3 difSpec = getDiffSpec(c, N);
-	out_Color = vec4((ambient + difSpec), 1.0);
-#endif
-
-#ifdef LEAF
-	vec3 L = normalize(light.position);
-	vec3 E = normalize(viewPosition - in_Position);
-	vec3 H = normalize(L + E);
-	float Kd = max(dot(L, -N), 0.0);
-	vec3 ambient = material.ambient * light.ambient;
-	vec3 diffuse = light.diffuse * material.diffuse * Kd * 2;
-	out_Color = vec4((ambient + diffuse), 1.0);
-#endif
-
-#ifdef DEFAULT
-	vec3 texColor = texture(diffuseMap, in_TexCoord0).rgb;
-	vec3 c = blendSoftLight(in_Color.rgb, texColor);
-	if (length(c) ==0)
+	if (depth == 0)
 	{
-		c = texColor;
-	}
-	vec3 ambient = material.ambient * light.ambient * c;
+		vec3 N = gl_FrontFacing ? normalize(in_Normal) : -normalize(in_Normal);
+#ifdef PLANT
+		vec3 c = in_Color.rgb;
+		vec3 ambient = material.ambient * light.ambient * c;
+		vec3 difSpec = getDiffSpec(c, N);
+		out_Color = vec4((ambient + getShadow() * difSpec), 1.0);
+#elif defined(LEAF)
+		vec3 L = normalize(light.position);
+		vec3 E = normalize(viewPosition - in_Position);
+		vec3 H = normalize(L + E);
+		float Kd = max(dot(L, -N), 0.0);
+		vec3 ambient = material.ambient * light.ambient;
+		vec3 diffuse = light.diffuse * material.diffuse * Kd * 2;
+		out_Color = vec4((ambient + diffuse), 1.0);
+#elif defined(DEFAULT)
+		vec3 texColor = texture(diffuseMap, in_TexCoord0).rgb;
+		vec3 c = blendSoftLight(in_Color.rgb, texColor);
+		if (length(c) ==0)
+		{
+			c = texColor;
+		}
+		vec3 ambient = material.ambient * light.ambient * c;
 
-	vec3 difSpec = blinnPhongDiffSpec(c, N);
+		vec3 difSpec = blinnPhongDiffSpec(c, N);
 
-	out_Color = vec4((ambient + getShadow()*difSpec), 1.0);
+		out_Color = vec4((ambient + getShadow()*difSpec), 1.0);
 #endif
-}
+	}
 }
