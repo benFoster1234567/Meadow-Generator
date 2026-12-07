@@ -79,8 +79,8 @@ void SceneBuilder::setupGround(Renderer* renderer, RenderPassID groundPass)
 void SceneBuilder::setupTrees(Renderer& renderer, RenderPassID treePass, RenderPassID leafPass)
 {
 	m_treeManager = std::make_unique<TreeManager>(renderer, m_config.treeleaf, m_config.bark, m_config.leaves, treePass, leafPass);
-	m_treeManager->setCount(30);
-	m_treeManager->setSpacing(10);
+	m_treeManager->setCount(20);
+	m_treeManager->setSpacing(12);
 	m_treeManager->setPosJitter(10.f);
 	m_treeManager->setRotJitter(0.9f);
 	m_treeManager->setupTreeInstances();

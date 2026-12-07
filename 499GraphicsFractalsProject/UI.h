@@ -256,28 +256,28 @@ public:
 			ImGuiIO& io = ImGui::GetIO();
 			ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
 
-			//if (ImGui::CollapsingHeader("Keyboard Controls"))
-			//{
+			if (ImGui::CollapsingHeader("Keyboard Controls"))
+			{
 
-			//	ImGui::BeginTable("StaticStatsTable", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg);
-			//	ImGui::TableSetupColumn("Metric");
-			//	ImGui::TableSetupColumn("Value");
-			//	ImGui::TableHeadersRow();
+				ImGui::BeginTable("StaticStatsTable", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg);
+				ImGui::TableSetupColumn("Metric");
+				ImGui::TableSetupColumn("Value");
+				ImGui::TableHeadersRow();
 
 
 
-			//	for (const auto& c : controls) {
-			//		ImGui::TableNextRow();
+				for (const auto& c : controls) {
+					ImGui::TableNextRow();
 
-			//		ImGui::TableSetColumnIndex(0);
-			//		ImGui::Text("%s", c.first.c_str());
-			//		//ImGui::TextUnformatted(std::to_string(stat).c_str());
-			//		//ImGui::TextUnformatted("Pitch Up");
-			//		ImGui::TableSetColumnIndex(1);
-			//		ImGui::Text("%s", c.second.c_str());
-			//	}
-			//	ImGui::EndTable();
-			//}
+					ImGui::TableSetColumnIndex(0);
+					ImGui::Text("%s", c.first.c_str());
+					//ImGui::TextUnformatted(std::to_string(stat).c_str());
+					//ImGui::TextUnformatted("Pitch Up");
+					ImGui::TableSetColumnIndex(1);
+					ImGui::Text("%s", c.second.c_str());
+				}
+				ImGui::EndTable();
+			}
 
 
 			for (auto& elem : elements)
