@@ -6,9 +6,9 @@
  - Migrate Plant.h? [X]
  - Migrate Shader [X]
  - Add Shadows [X]
- - Add SSAO [ ]
- - Write Tests for Renderer? [ ]
- - Make testable? [ ]
+ - Add SSAO []
+ - Write Tests for Renderer? []
+ - Make testable? []
 ### Tests
- - Test Renderer [ ]
+ - Test Renderer []
 	- Adds renderables -> fields are correct [ ]
