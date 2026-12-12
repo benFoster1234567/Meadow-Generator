@@ -14,3 +14,6 @@ Features adjustable tree generation settings, and grass swaying in the wind, adj
 
 - Random Sampling
 <img width="525" height="361" alt="Screenshot 2026-12-07 135418" src="https://github.com/user-attachments/assets/d9fc201f-95f0-474e-9271-eee13f80d430" />
+
+### Next Steps
+- Deferred shading + SSAO
