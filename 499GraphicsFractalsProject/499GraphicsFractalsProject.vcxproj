@@ -167,17 +167,23 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\vcpkg.json" />
+    <None Include="deferredShading.fs.glsl" />
+    <None Include="deferredShading.vs.glsl" />
     <None Include="leafShader.frag" />
     <None Include="pickingShader.frag" />
     <None Include="pickingShader.vert" />
+    <None Include="screen.vert" />
     <None Include="uber.frag" />
     <None Include="uber.vert" />
+    <None Include="uberDeferred.frag" />
+    <None Include="uberDeferred.vert" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AnimatedNoise.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="Collider.h" />
     <ClInclude Include="Components.h" />
+    <ClInclude Include="DeferredFBO.h" />
     <ClInclude Include="Fractals.h" />
     <ClInclude Include="GLDebugHandler.h" />
     <ClInclude Include="MeshLoader.h" />

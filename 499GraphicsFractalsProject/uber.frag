@@ -51,9 +51,12 @@ uniform Light light;
 uniform Material material;
 #endif
 
-// for shadows
+// for shadows =====================================================================
+
+
 #ifdef SHADOW
-in vec4 ShadowCoord;
+uniform mat4 ShadowMatrix;
+//in vec4 ShadowCoord;
 uniform sampler2DShadow ShadowMap;
 uniform uint shadowType;
 uniform uint depth;
@@ -62,18 +65,12 @@ uniform sampler3D offsetTex;
 uniform float radius;
 #endif
 
-vec3 overlay(vec3 base, vec3 blend)
-{
-    vec3 multiply = 2.0 * base * blend;
-    vec3 screen   = 1.0 - 2.0 * (1.0 - base) * (1.0 - blend);
-    return mix(multiply, screen, step(0.5, base));
-}
-
 float getShadow()
 {
 	float shadow = 1.0;
 
 #ifdef SHADOW
+	vec4 ShadowCoord = ShadowMatrix * vec4(in_Position, 1.0);
     float sum =  0;
 	switch(shadowType)
 	{
@@ -148,6 +145,9 @@ float getShadow()
 #endif
 	return shadow;
 }
+
+
+// =================================================================================
 
 
 float softLightComponent(float base, float detail) 

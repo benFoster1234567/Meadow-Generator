@@ -1,7 +1,6 @@
 #version 430 core
 
 
-#define SHADOW
 #if defined(PLANT) || defined(LEAF)
 layout (location = 0) in vec3 in_Position;
 layout (location = 1) in vec3 in_Normal;
@@ -31,14 +30,6 @@ uniform mat3 texture;
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
-
-//for shadows
-#ifdef SHADOW
-out vec4 ShadowCoord;
-uniform mat4 ShadowMatrix;
-#endif
-
-
 
 mat4 translate(vec3 delta) 
 {
@@ -102,7 +93,4 @@ void main()
 	gl_Position = projection * view * vec4(worldPosition, 1.0);
 #endif
 
-#ifdef SHADOW
-	ShadowCoord = ShadowMatrix * vec4(worldPosition, 1.0);
-#endif
 }

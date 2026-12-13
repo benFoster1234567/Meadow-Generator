@@ -54,6 +54,21 @@
     <None Include="uber.frag">
       <Filter>Resource Files</Filter>
     </None>
+    <None Include="deferredShading.vs.glsl">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="deferredShading.fs.glsl">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="uberDeferred.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="screen.vert">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="uberDeferred.frag">
+      <Filter>Resource Files</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Mesh.h">
@@ -141,6 +156,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="ShadowFBO.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DeferredFBO.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

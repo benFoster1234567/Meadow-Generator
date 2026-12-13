@@ -94,6 +94,8 @@ enum class ShadowType : unsigned int
 	Count
 };
 
+
+
 class Renderer
 {
 public:
@@ -120,15 +122,6 @@ public:
 		return id;
 	}
 
-	void addDepthShader(std::string_view vertexFile, std::string_view fragFile)
-	{
-		m_depthShaderID = addShader(vertexFile, fragFile);
-	}
-
-	void addDepthShaderInstanced(std::string_view vertexFile, std::string_view fragFile)
-	{
-		m_depthShaderInstancedID = addShader(vertexFile, fragFile);
-	}
 
 	RenderableID addRenderable(Renderable&& renderable);
 	void setTransform(RenderableID id, const Transform& transform);
@@ -174,17 +167,63 @@ public:
 	}
 
 private:
-	ShaderID m_depthShaderID{};
-	ShaderID m_depthShaderInstancedID{};
 	SparseSet<MeshLoader> m_meshLoaders{};
 	SparseSet<MeshLoaderInstanced> m_meshLoadersInstanced{};
-	ShadowFBO m_shadowFBO{};
+	
+
 	Light m_light{};
 
 	std::vector<Shader> m_shaders{};
 
+	ShadowFBO m_shadowFBO{};
 	GLuint m_jitterTexture{};
 	glm::vec3 m_jitterSize{};
+
+	//deferred shading
+
+	GLuint m_depthBuf{}, m_posTex{}, m_normTex, m_diffuseTex{}, m_ambientTex{}, m_specTex{}, m_deferredFBO{};
+
+	void createGBufTex(GLenum texUnit, GLenum format, GLuint& texId, int width, int height)
+	{
+		glActiveTexture(texUnit);
+		glGenTextures(1, &texId);
+		glBindTexture(GL_TEXTURE_2D, texId);
+		glTexStorage2D(GL_TEXTURE_2D, 1, format, width, height);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+			GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+			GL_NEAREST);
+	}
+
+	void setupDeferredRendering(int width, int height)
+	{
+		glGenFramebuffers(1, &m_deferredFBO);
+		glBindFramebuffer(GL_FRAMEBUFFER, m_deferredFBO);
+
+		glGenRenderbuffers(1, &m_depthBuf);
+		glBindRenderbuffer(GL_RENDERBUFFER, m_depthBuf);
+		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
+
+		createGBufTex(GL_TEXTURE0, GL_RGB32F, m_posTex, width, height);
+		createGBufTex(GL_TEXTURE1, GL_RGB32F, m_normTex, width, height);
+		createGBufTex(GL_TEXTURE2, GL_RGB32F, m_diffuseTex, width, height);
+		createGBufTex(GL_TEXTURE3, GL_RGB32F, m_ambientTex, width, height);
+		createGBufTex(GL_TEXTURE4, GL_RGB32F, m_specTex, width, height);
+
+		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depthBuf);
+
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_posTex, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, m_normTex, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, m_diffuseTex, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, m_ambientTex, 0);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT4, GL_TEXTURE_2D, m_specTex, 0);
+
+		GLenum drawBuffers[] = { GL_NONE, GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,GL_COLOR_ATTACHMENT2 };
+		glDrawBuffers(4, drawBuffers);
+	}
+
+	//
+
 	void generateJitterTexture(int size, int samplesU, int samplesV)
 	{
 		using namespace glm;
@@ -239,16 +278,22 @@ private:
 	RendererState m_state = RendererState::Configure;
 	AnimatedNoise m_noise{};
 	GLuint m_noiseMap{};
+
 	MeshLoaderID m_nextMesh = 1;
+
 	std::vector<Renderable> m_renderables{};
 	std::vector<RenderPass> m_renderPasses{};
-	void drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags);
 
+	void drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags);
 	void drawRenderable(Renderable& renderable);
+
+	void drawScene(GLuint pass, const glm::mat4& view, const glm::mat4& projection, const glm::vec3& viewPosition, float windowWidth, float windowHeight, std::function<void(Shader& shader)> setup);
+	void shadowPass(Camera& camera, const glm::mat4& lightProj, const glm::mat4& lightView, float windowWidth, float windowHeight);
 
 	ShadowType m_selectedShadowType{ 0 };
 
-	const glm::mat4 m_shadowMatrix{
+	const glm::mat4 m_shadowMatrix
+	{
 		glm::vec4(0.5f, 0.0f, 0.0f, 0.0f),
 		glm::vec4(0.0f, 0.5f, 0.0f, 0.0f),
 		glm::vec4(0.0f, 0.0f, 0.5f, 0.0f),
