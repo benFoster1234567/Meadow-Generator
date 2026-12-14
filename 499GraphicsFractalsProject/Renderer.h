@@ -156,6 +156,8 @@ public:
 
 	void initialize();
 
+	void blurPass(Camera& camera);
+
 	void draw(Camera& camera, float windowWidth, float windowHeight);
 	void updateNoise(float deltaTime)
 	{
@@ -166,10 +168,26 @@ public:
 		m_light = light;
 	}
 
+
+	void onResize(int width, int height)
+	{
+		glDeleteFramebuffers(1, &m_deferredFBO);
+		glDeleteRenderbuffers(1, &m_depthBuf);
+
+		GLuint textures[] = { m_posTex, m_normTex, m_diffuseTex, m_ambientTex, m_specTex };
+		glDeleteTextures(5, textures);
+
+		setupDeferredRendering(width, height);
+		glActiveTexture(GL_TEXTURE0);
+
+	}
+
+
 private:
 	SparseSet<MeshLoader> m_meshLoaders{};
 	SparseSet<MeshLoaderInstanced> m_meshLoadersInstanced{};
 	
+	GLuint m_emptyVAO{};
 
 	Light m_light{};
 
@@ -181,7 +199,13 @@ private:
 
 	//deferred shading
 
-	GLuint m_depthBuf{}, m_posTex{}, m_normTex, m_diffuseTex{}, m_ambientTex{}, m_specTex{}, m_deferredFBO{};
+	GLuint m_depthBuf{}, m_posTex{}, m_normTex, m_diffuseTex{}, m_ambientTex{}, m_specTex{}, m_deferredFBO{}, m_aoTex{}, m_blurTex{};
+
+	GLuint m_ssaoFBO{};
+
+	GLuint m_sampleKernelTex{};
+
+	void createRandTex(size_t size = 4);
 
 	void createGBufTex(GLenum texUnit, GLenum format, GLuint& texId, int width, int height)
 	{
@@ -195,32 +219,7 @@ private:
 			GL_NEAREST);
 	}
 
-	void setupDeferredRendering(int width, int height)
-	{
-		glGenFramebuffers(1, &m_deferredFBO);
-		glBindFramebuffer(GL_FRAMEBUFFER, m_deferredFBO);
-
-		glGenRenderbuffers(1, &m_depthBuf);
-		glBindRenderbuffer(GL_RENDERBUFFER, m_depthBuf);
-		glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
-
-		createGBufTex(GL_TEXTURE0, GL_RGB32F, m_posTex, width, height);
-		createGBufTex(GL_TEXTURE1, GL_RGB32F, m_normTex, width, height);
-		createGBufTex(GL_TEXTURE2, GL_RGB32F, m_diffuseTex, width, height);
-		createGBufTex(GL_TEXTURE3, GL_RGB32F, m_ambientTex, width, height);
-		createGBufTex(GL_TEXTURE4, GL_RGB32F, m_specTex, width, height);
-
-		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depthBuf);
-
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_posTex, 0);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, m_normTex, 0);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, m_diffuseTex, 0);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, m_ambientTex, 0);
-		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT4, GL_TEXTURE_2D, m_specTex, 0);
-
-		GLenum drawBuffers[] = { GL_NONE, GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,GL_COLOR_ATTACHMENT2 };
-		glDrawBuffers(4, drawBuffers);
-	}
+	void setupDeferredRendering(int width, int height);
 
 	//
 
@@ -287,8 +286,70 @@ private:
 	void drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags);
 	void drawRenderable(Renderable& renderable);
 
-	void drawScene(GLuint pass, const glm::mat4& view, const glm::mat4& projection, const glm::vec3& viewPosition, float windowWidth, float windowHeight, std::function<void(Shader& shader)> setup);
+	void drawScene(GLuint pass
+		, const glm::mat4& view
+		, const glm::mat4& projection
+		, const glm::vec3& viewPosition
+		, float windowWidth
+		, float windowHeight
+		, std::function<void(Shader& shader)> setup);
+
 	void shadowPass(Camera& camera, const glm::mat4& lightProj, const glm::mat4& lightView, float windowWidth, float windowHeight);
+
+	void ambientOcclusionPass(Camera& camera, float windowWidth, float windowHeight);
+
+	void pass1(Camera& camera, const glm::mat4& shadowMatrix, float windowWidth, float windowHeight)
+	{
+		glBindFramebuffer(GL_FRAMEBUFFER, m_deferredFBO);
+
+		glClearColor(0.f, 0.f, 0.f, 1.0f);
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+		drawScene(1, camera.view()
+			, camera.projection()
+			, camera.eye()
+			, windowHeight
+			, windowWidth
+			, [&](Shader& shader)
+			{
+				shader.setMat4("ShadowMatrix", shadowMatrix);
+				shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
+			});
+
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	void pass4(Camera& camera, const glm::mat4& shadowMatrix)
+	{
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		Shader& shader = m_shaders[0];
+		shader.useShader();
+	
+		glClearColor(0.72f, 0.75f, 0.92f, 1.0f);
+		glClear(GL_COLOR_BUFFER_BIT);
+
+		glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, m_posTex);
+		glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, m_normTex);
+		glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, m_diffuseTex);
+		glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, m_ambientTex);
+		glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, m_specTex);
+		glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, m_blurTex);
+
+		shader.setUInt("pass", 4);
+
+		shader.setVec3("offsetTexSize", m_jitterSize);
+		shader.setMat4("view", camera.view());
+		shader.setMat4("projection", camera.projection());
+		shader.setVec3("viewPosition", camera.eye());
+		shader.setFloat("radius", 1.f / 512.f);
+		shader.setMat4("ShadowMatrix", shadowMatrix);
+		shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
+
+		glBindVertexArray(m_emptyVAO);
+		glDrawArrays(GL_TRIANGLES, 0, 3);
+
+
+	}
 
 	ShadowType m_selectedShadowType{ 0 };
 

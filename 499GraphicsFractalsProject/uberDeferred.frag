@@ -21,14 +21,17 @@ layout (location = 0) in vec3 in_Position;
 layout (location = 1) in vec3 in_Normal;
 uniform Material material;
 uniform Light light;
+uniform mat4 projection;
+uniform mat4 view;
 uniform vec3 viewPosition;
 #if defined (PLANT) || defined(LEAF)
 layout (location = 2) in vec3 in_Color;
 #elif defined(DEFAULT)
 layout (location = 2) in vec2 in_TexCoord0;
 layout (location = 3) in vec3 in_Color;
-uniform sampler2D diffuseMap;
-uniform sampler2D specularMap;
+
+layout (binding = 0) uniform sampler2D diffuseMap;
+layout (binding = 1) uniform sampler2D specularMap;
 #endif
 
 layout (location = 0) out vec4 out_Color;
@@ -37,14 +40,22 @@ layout (location = 2) out vec4 g_Normal;
 layout (location = 3) out vec4 g_Diffuse;
 layout (location = 4) out vec3 g_Ambient;
 layout (location = 5) out vec3 g_Specular;
+layout (location = 6) out float g_AoData;
 
 layout (binding = 5) uniform sampler2D PositionTex;
 layout (binding = 6) uniform sampler2D NormalTex;
 layout (binding = 7) uniform sampler2D DiffuseTex;
 layout (binding = 8) uniform sampler2D AmbientTex;
 layout (binding = 9) uniform sampler2D SpecularTex;
+layout (binding = 10) uniform sampler2D AoTex;
 
+//AO
+layout (binding = 11) uniform sampler2D RandTex;
 
+const int kernelSize = 64;
+
+uniform vec3 SampleKernel[kernelSize];
+uniform float AORadius = 0.5;
 uniform uint pass;
 
 // for shadows =====================================================================
@@ -52,10 +63,10 @@ uniform uint pass;
 
 #ifdef SHADOW
 uniform mat4 ShadowMatrix;
-uniform sampler2DShadow ShadowMap;
+layout (binding = 12) uniform sampler2DShadow ShadowMap;
 uniform uint shadowType;
 uniform vec3 offsetTexSize;
-uniform sampler3D offsetTex;
+layout (binding = 13) uniform sampler3D offsetTex;
 uniform float radius;
 #endif
 
@@ -170,19 +181,19 @@ vec3 blendSoftLight(vec3 baseColor, vec3 detailColor)
 //									Passes
 // =================================================================================
 
-void pass0() // depth?
+void shadowPass() // depth?
 {
 	
 }
 
-void pass1() // g-buffer
+void gBufferPass() // g-buffer
 {
 	g_Position = vec4(in_Position, 1.0);
 	vec3 N = gl_FrontFacing ? normalize(in_Normal) : -normalize(in_Normal);
+	g_Normal = vec4(N, material.shininess); // a = shininess
 	
 
 #if defined(LEAF)
-	g_Normal = vec4(-N, material.shininess); // a = shininess
 	g_Diffuse = vec4(material.diffuse, 1.0);
 	g_Ambient = material.ambient;
 	g_Specular = vec3(0);
@@ -206,8 +217,7 @@ void pass1() // g-buffer
 	vec3 specular = material.specular * vec3(texture(specularMap, in_TexCoord0));
 
   #endif
-	g_Normal = vec4(N, material.shininess); // a = shininess
-	g_diffuse = vec4(material.diffuse * c, 0.0);
+	g_Diffuse = vec4(material.diffuse * c, 0.0);
 	g_Ambient = material.ambient * c;
 	g_Specular = specular;
 
@@ -215,22 +225,89 @@ void pass1() // g-buffer
 	
 }
 
-void pass2() // lighting
+void ambientOcclusionPass() // ambient occlusion
+{
+	vec2 uv = gl_FragCoord.xy/ vec2(textureSize(NormalTex, 0));
+	vec2 randScale = vec2(textureSize(PositionTex, 0)) / 4.0;
+	vec3 randDir = normalize(texture(RandTex, uv * randScale).xyz);
+	
+	vec3 n = normalize(mat3(view) * texture(NormalTex, uv).xyz);
+
+	vec3 camPos = (view * vec4(texture(PositionTex, uv).xyz, 1.0)).xyz;
+	bool isLeaf = texture(DiffuseTex, uv).a > 0.5;
+	
+	if (isLeaf && dot(n, camPos) > 0.0) n = -n;
+
+	vec3 biTang = cross(n, randDir);
+
+	if (length(biTang) < 0.0001 )
+	{
+		biTang = cross( n , vec3(0,0,1));
+	}
+
+	biTang = normalize(biTang);
+	vec3 tang = cross(biTang, n);
+	mat3 toCamSpace = mat3(tang, biTang, n);
+
+	float occlusionSum = 0.0;
+	for (int i = 0; i < kernelSize; i++)//needs uniform?
+	{
+		vec3 samplePos = camPos + AORadius * (toCamSpace * SampleKernel[i]);
+		
+		vec4 p = projection * vec4(samplePos, 1.0);
+		p*= 1.0/p.w;
+		p.xyz = p.xyz * 0.5 + 0.5;
+
+		vec3 sampleNormal = texture(NormalTex, p.xy).xyz;
+
+		if (dot(sampleNormal, sampleNormal) < 0.5) continue;
+		
+		float surfaceZ = (view * vec4(texture(PositionTex, p.xy).xyz, 1.0 )).z;
+		float dz = surfaceZ - camPos.z;
+		float bias = 0.02;
+		if( dz >= 0.0 && dz <= AORadius && surfaceZ > samplePos.z + bias) occlusionSum += 1.0;
+	}
+
+	g_AoData = 1.0 - occlusionSum / kernelSize;
+}
+
+void blurPass()
+{
+	ivec2 pix = ivec2( gl_FragCoord.xy );
+	float sum = 0.0;
+	for( int x = -1; x <= 1; ++x ) 
+	{
+		for( int y = -1; y <= 1; y++ ) 
+		{
+			sum += texelFetchOffset( AoTex, pix, 0, ivec2(x,y) ).r;
+		}
+	}
+	float ao = sum / 9.0;
+
+	g_AoData = ao;
+	//out_Color = vec4(ao, ao, ao, 1);
+}
+
+void lightingPass() // lighting
 {
 
 	vec2 uv = gl_FragCoord.xy/ vec2(textureSize(NormalTex, 0));
 	vec4 normalData = texture(NormalTex, uv);
 	vec4 diffuseData = texture(DiffuseTex, uv);
+	float aoVal = texture( AoTex, uv).r;
+	aoVal = pow(aoVal, 16);
 	
 	vec3 position = vec3(texture(PositionTex, uv));
+	bool isLeaf = diffuseData.a > 0.5;
 	
 	vec3 normal = normalData.xyz;
+	normal *= isLeaf ? -1 : 1;
+
 	vec3 diffuse = diffuseData.rgb;
 	vec3 ambient = vec3(texture(AmbientTex, uv)); 
 	vec3 specular = vec3(texture(SpecularTex, uv));
 	
 	float shininess = normalData.w;
-	bool isLeaf = diffuseData.a > 0.5;
 
 	if (dot(normalData.xyz, normalData.xyz) < 0.5) discard; // don't need to render if it's background
 
@@ -242,20 +319,27 @@ void pass2() // lighting
     float Kd = max(dot(L, N), 0.0);
     float Ks = Kd > 0.0 ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
 
-	vec3 amb = ambient * light.ambient;
-    vec3 diff  = light.diffuse * diffuse * Kd * 2.0;
+	//vec3 amb = ambient * light.ambient * aoVal;
+	vec3 amb = ambient * light.ambient* 0.7;
+	//vec3 amb = light.ambient;
+    vec3 diff  = light.diffuse * diffuse * aoVal * Kd * 2.0;
+    //vec3 diff  = light.diffuse * diffuse * Kd * 2.0;
     vec3 spec = Ks * light.specular * specular;
     
 	float shadow = isLeaf ? 1.0 : getShadow(position);
 
 	out_Color = vec4(amb + ((diff+spec)*shadow) , 1.0);
+
+
 }
 
 // =================================================================================
 
 void main() 
 {
-	if (pass == 0) pass0();
-	else if (pass == 1) pass1();
-	else if (pass == 2) pass2();
+	if (pass == 0) shadowPass();
+	else if (pass == 1) gBufferPass();
+	else if (pass == 2) ambientOcclusionPass();
+	else if (pass == 3) blurPass();
+	else if (pass == 4) lightingPass();
 }

@@ -159,6 +159,7 @@ int main(int argc, char** argv)
 		{
 			glViewport(0, 0, w, h);
 			camera.onWindowResize(static_cast<float>(w), static_cast<float>(h));
+			renderer->onResize(w, h);
 			treeItems.onResize(w, h);
 		});
 
@@ -209,7 +210,6 @@ int main(int argc, char** argv)
 		}
 
 		if (glfwGetKey(w, GLFW_KEY_HOME) == GLFW_PRESS || (glfwGetKey(w, GLFW_KEY_KP_7) == GLFW_PRESS && !numLockEnabled)) {
-			//camSettings.fov = camSettings.fov + camFovSpeed;
 			camSettings.fov = std::clamp(camSettings.fov + camFovSpeed, 10.f, 120.f);
 			camChanged = true;
 		}
@@ -315,6 +315,7 @@ GLuint loadTexture(const char* fileName)
 	ilBindImage(imageID);
 	ilEnable(IL_ORIGIN_SET);
 	ilOriginFunc(IL_ORIGIN_LOWER_LEFT);
+
 	if (!ilLoadImage((ILstring)fileName))
 	{
 		std::cout << "Couldn't load the following texture file: " << fileName << "\n";
@@ -386,9 +387,9 @@ void initialize()
 		.leaves = leaves,
 		.treeleaf = Mesh(Leaf{}),
 		.grass = Mesh{"grass.obj"},
-		.defaultShader = {.m_vertexFilePath = "uber.vert",.m_fragmentFilePath = "uber.frag", .m_preprocessors = {"DEFAULT"}},
-		.plantShader = {.m_vertexFilePath = "uber.vert",.m_fragmentFilePath = "uber.frag", .m_preprocessors = {"PLANT"}},
-		.leafShader = {.m_vertexFilePath = "uber.vert", .m_fragmentFilePath = "uber.frag", .m_preprocessors = {"LEAF"}},
+		.defaultShader = {.m_vertexFilePath = "uberDeferred.vert",.m_fragmentFilePath = "uberDeferred.frag", .m_preprocessors = {"DEFAULT"}},
+		.plantShader = {.m_vertexFilePath = "uberDeferred.vert",.m_fragmentFilePath = "uberDeferred.frag", .m_preprocessors = {"PLANT"}},
+		.leafShader = {.m_vertexFilePath = "uberDeferred.vert", .m_fragmentFilePath = "uberDeferred.frag", .m_preprocessors = {"LEAF"}},
 		.light = light,
 		.flowerSettings =
 		{

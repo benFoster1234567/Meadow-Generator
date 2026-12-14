@@ -194,6 +194,11 @@ public:
 		glUniform3fv(location(name), 1, glm::value_ptr(value));
 	}
 
+	void setVec3(const char* name, unsigned int count, const GLfloat* value)
+	{
+		glUniform3fv(location(name), count, value);
+	}
+
 	void setMat3(const char* name, const glm::mat3& value) const
 	{
 		glUniformMatrix3fv(location(name), 1, GL_FALSE, glm::value_ptr(value));
@@ -219,6 +224,15 @@ public:
 		setVec3("light.diffuse", light.diffuse);
 		setVec3("light.specular", light.specular);
 	}
+
+	void setTexture(unsigned int slot, GLuint texture) const
+	{
+		useShader();
+		glActiveTexture(GL_TEXTURE0 + slot);
+		glBindTexture(GL_TEXTURE_2D, texture);
+
+	}
+
 
 	void bindTexture(const char* name, size_t slot, GLuint texture) const
 	{

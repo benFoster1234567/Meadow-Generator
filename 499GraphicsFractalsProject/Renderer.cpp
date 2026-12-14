@@ -81,6 +81,105 @@ void Renderer::changeInstances(MeshLoaderID id, const std::vector<glm::mat4>& in
 	m_meshLoadersInstanced.get(id).changeInstances(instances);
 }
 
+
+static glm::vec3 uniformHemisphere()
+{
+	float z = Random::nextFloat(0.15f, 1.f);
+	float phi = Random::nextFloat(0.f, glm::two_pi<float>());
+	float r = std::sqrt(1.f - z * z);
+
+	return { r * std::cos(phi), r * std::sin(phi), z };
+}
+
+static glm::vec3 uniformCircle()
+{
+	float phi = Random::nextFloat(0.f, glm::two_pi<float>());
+	return { std::cos(phi), std::sin(phi), 0.f };
+}
+
+static std::vector<float> createSampleKernel(int kernSize = 64)
+{
+	std::vector<float> kern(3 * kernSize);
+
+	for (size_t i{}; i < kernSize; ++i)
+	{
+		glm::vec3 randDir = uniformHemisphere();
+		float scale = ((float)(i * i)) / (kernSize * kernSize);
+		kern[i * 3 + 0] = randDir.x;
+		kern[i * 3 + 1] = randDir.y;
+		kern[i * 3 + 2] = randDir.z;
+	}
+
+	return kern;
+}
+
+void Renderer::createRandTex(size_t size)
+{
+	std::vector<GLfloat> randDirections(3 * size * size);
+	for (size_t i = 0; i < size * size; i++) {
+		glm::vec3 v = uniformCircle();
+		randDirections[i * 3 + 0] = v.x;
+		randDirections[i * 3 + 1] = v.y;
+		randDirections[i * 3 + 2] = v.z;
+	}
+
+	glGenTextures(1, &m_sampleKernelTex);
+	glActiveTexture(GL_TEXTURE11);
+	glBindTexture(GL_TEXTURE_2D, m_sampleKernelTex);
+	glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGB16F, size, size);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, size, size, GL_RGB, GL_FLOAT, randDirections.data());
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+}
+
+void Renderer::setupDeferredRendering(int width, int height)
+{
+
+	glGenFramebuffers(1, &m_deferredFBO);
+	glBindFramebuffer(GL_FRAMEBUFFER, m_deferredFBO);
+
+	glGenRenderbuffers(1, &m_depthBuf);
+	glBindRenderbuffer(GL_RENDERBUFFER, m_depthBuf);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
+
+	createGBufTex(GL_TEXTURE5, GL_RGB32F, m_posTex, width, height);
+	createGBufTex(GL_TEXTURE6, GL_RGBA32F, m_normTex, width, height);
+	createGBufTex(GL_TEXTURE7, GL_RGBA32F, m_diffuseTex, width, height);
+	createGBufTex(GL_TEXTURE8, GL_RGB32F, m_ambientTex, width, height);
+	createGBufTex(GL_TEXTURE9, GL_RGB32F, m_specTex, width, height);
+	
+	createGBufTex(GL_TEXTURE10, GL_R32F, m_aoTex, width, height);
+	createGBufTex(GL_TEXTURE10, GL_R32F, m_blurTex, width, height);
+
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depthBuf);
+
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_posTex, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, m_normTex, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, m_diffuseTex, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, m_ambientTex, 0);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT4, GL_TEXTURE_2D, m_specTex, 0);
+
+	GLenum drawBuffers[] = { GL_NONE, GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3, GL_COLOR_ATTACHMENT4, GL_NONE };
+
+	glDrawBuffers(7, drawBuffers);
+
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+	glGenFramebuffers(1, &m_ssaoFBO);
+	glBindFramebuffer(GL_FRAMEBUFFER, m_ssaoFBO);
+
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_aoTex, 0);
+
+	GLenum drawBuffers2[] = { GL_NONE, GL_NONE, GL_NONE, GL_NONE, GL_NONE, GL_NONE, GL_COLOR_ATTACHMENT0 };
+
+	glDrawBuffers(7, drawBuffers2);
+
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+}
+
 void Renderer::initialize()
 {
 
@@ -109,17 +208,26 @@ void Renderer::initialize()
 
 
 	m_shadowFBO.setUpFBO();
+
+	glGenVertexArrays(1, &m_emptyVAO);
+
 	generateJitterTexture(64, 4, 8);
+
+	const size_t kernelSize = 64;
+
+	auto sampleKernel = createSampleKernel(kernelSize);
 
 	for (auto& shader : m_shaders)
 	{
-
 		shader.bindTexture("ShadowMap", 3, m_shadowFBO.depthTex());
 		shader.bindTexture3D("offsetTex", 4, m_jitterTexture);
+		shader.setVec3("SampleKernel", kernelSize, sampleKernel.data());
 	}
+
+	setupDeferredRendering(1000, 700);
+	createRandTex(4);
+	glActiveTexture(GL_TEXTURE0);
 }
-
-
 
 void Renderer::drawRenderable(Renderable& renderable, Shader& shader, RenderPassFlags flags)
 {
@@ -162,6 +270,7 @@ void Renderer::drawRenderable(Renderable& renderable)
 	}
 }
 
+
 void Renderer::drawScene(
 	GLuint pass,
 	const glm::mat4& view,
@@ -176,9 +285,8 @@ void Renderer::drawScene(
 		const RenderPass& renderPass = m_renderPasses[rp];
 		auto& shader = m_shaders[renderPass.shader];
 		shader.useShader();
-
-		if (pass == 0) shader.setUInt("depth", 1);
-		else shader.setUInt("depth", 0);
+		
+		shader.setUInt("pass", pass);
 
 		shader.setVec3("offsetTexSize", m_jitterSize);
 		shader.setMat4("view", view);
@@ -229,6 +337,63 @@ void Renderer::shadowPass(Camera& camera
 	}
 }
 
+void Renderer::ambientOcclusionPass(Camera& camera, float windowWidth, float windowHeight)
+{
+	//glDisable(GL_DEPTH_TEST);
+
+	glBindFramebuffer(GL_FRAMEBUFFER, m_ssaoFBO);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_aoTex, 0);
+	Shader& shader = m_shaders[0];
+	shader.useShader();
+
+	glClearColor(0.72f, 0.75f, 0.92f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+
+	glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, m_posTex);
+	glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, m_normTex);
+	glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, m_diffuseTex);
+	glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, m_ambientTex);
+	glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, m_specTex);
+	glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, m_aoTex);
+
+	shader.setUInt("pass", 2);
+
+	shader.setVec3("offsetTexSize", m_jitterSize);
+	shader.setMat4("view", camera.view());
+	shader.setMat4("projection", camera.projection());
+	shader.setFloat("AORadius", 0.15);
+
+	glBindVertexArray(m_emptyVAO);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
+
+}
+
+
+void Renderer::blurPass(Camera& camera)
+{
+	//glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	//glBindFramebuffer(GL_FRAMEBUFFER, m_ssaoFBO);
+	Shader& shader = m_shaders[0];
+	shader.useShader();
+
+	//glClearColor(0.72f, 0.75f, 0.92f, 1.0f);
+	//glClear(GL_COLOR_BUFFER_BIT);
+
+	shader.setUInt("pass", 3);
+
+	shader.setVec3("offsetTexSize", m_jitterSize);
+	shader.setMat4("view", camera.view());
+	shader.setMat4("projection", camera.projection());
+	shader.setFloat("AORadius", 0.5);
+
+	shader.setTexture(10, m_aoTex);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_blurTex, 0);
+
+	glBindVertexArray(m_emptyVAO);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
+	glEnable(GL_DEPTH_TEST);
+}
+
 void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
 {
 
@@ -244,17 +409,9 @@ void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
 	
 	shadowPass(camera, lightProjection, lightView, windowWidth, windowHeight);
 
-	//renderPass
-
-	drawScene(1, camera.view()
-		, camera.projection()
-		, camera.eye()
-		, windowHeight
-		, windowWidth
-		, [&](Shader& shader)
-		{ 
-			shader.setMat4("ShadowMatrix", shadowMatrix);
-			shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
-		});
+	pass1(camera, shadowMatrix, windowWidth ,windowHeight);
+	ambientOcclusionPass(camera, windowWidth, windowHeight);
+	blurPass(camera);
+	pass4(camera, shadowMatrix);
 
 }
