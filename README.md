@@ -1,19 +1,17 @@
 # Procedural Foliage Generation with Fractal-based Trees (Work in Progress)
 
 Features adjustable tree generation settings, and grass swaying in the wind, adjustable camera.
+Rendering with deferred shading saves frames, ensures that lighting is calculated just once per fragment.
 
-<img width="751" height="556" alt="Screenshot 2026-12-07 135516" src="https://github.com/user-attachments/assets/3ce86726-c109-4335-888e-468e0c019fcc" />
+<img width="1912" height="1000" alt="Screenshot 2026-12-23 013506" src="https://github.com/user-attachments/assets/af6194a7-ebce-4fde-832e-136f5b80c4e3" />
 
-## Shadow Anti-aliasing Techniques
+Implemented Screen-Space Ambient Occlusion
 
-- None
-<img width="525" height="359" alt="Screenshot 2026-12-07 135329" src="https://github.com/user-attachments/assets/8d76c79f-69a1-4c97-b3e2-12dc4f238ea9" />
+<img width="1912" height="999" alt="Screenshot 2026-12-23 013533" src="https://github.com/user-attachments/assets/e526920b-d453-44fc-893c-4208128755bd" />
 
-- PCF
-<img width="525" height="356" alt="Screenshot 2026-12-07 135405" src="https://github.com/user-attachments/assets/620ed38d-0ecb-4b34-a0b3-60106e297c27" />
+### Known Issues
+Without the hardware Multi-sample Anti-aliasing, the swaying of the grass results in a heavy shimmer, along with horrible artifacts and noise.
 
-- Random Sampling
-<img width="525" height="361" alt="Screenshot 2026-12-07 135418" src="https://github.com/user-attachments/assets/d9fc201f-95f0-474e-9271-eee13f80d430" />
+https://github.com/user-attachments/assets/b62db1e4-6c01-4784-bd85-6e8bb7723fe1
 
-### Next Steps
-- Deferred shading + SSAO
+I added an extra anti-aliasing pass using FXAA, but this only made the shimmer worse. MSAA would probably work better for this, but it would be much more expensive. I plan to implement this next. 
