@@ -105,6 +105,9 @@ static std::vector<float> createSampleKernel(int kernSize = 64)
 	{
 		glm::vec3 randDir = uniformHemisphere();
 		float scale = ((float)(i * i)) / (kernSize * kernSize);
+
+		randDir *= scale;
+
 		kern[i * 3 + 0] = randDir.x;
 		kern[i * 3 + 1] = randDir.y;
 		kern[i * 3 + 2] = randDir.z;
@@ -312,6 +315,7 @@ void Renderer::shadowPass(Camera& camera
 	, float windowWidth
 	, float windowHeight)
 {
+	//pass 0
 	const glm::mat4 shadowMatrix = m_shadowMatrix * lightProj * lightView;
 
 	if (true)
@@ -339,9 +343,11 @@ void Renderer::shadowPass(Camera& camera
 
 void Renderer::ambientOcclusionPass(Camera& camera, float windowWidth, float windowHeight)
 {
+	//pass 2
 	//glDisable(GL_DEPTH_TEST);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, m_ssaoFBO);
+	if (m_passToRender == 2) glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_aoTex, 0);
 	Shader& shader = m_shaders[0];
 	shader.useShader();
@@ -357,6 +363,7 @@ void Renderer::ambientOcclusionPass(Camera& camera, float windowWidth, float win
 	glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, m_aoTex);
 
 	shader.setUInt("pass", 2);
+	shader.setUInt("passCutoff", m_passToRender);
 
 	shader.setVec3("offsetTexSize", m_jitterSize);
 	shader.setMat4("view", camera.view());
@@ -371,7 +378,8 @@ void Renderer::ambientOcclusionPass(Camera& camera, float windowWidth, float win
 
 void Renderer::blurPass(Camera& camera)
 {
-	//glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	//pass 3
+	if (m_passToRender == 3) glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	//glBindFramebuffer(GL_FRAMEBUFFER, m_ssaoFBO);
 	Shader& shader = m_shaders[0];
 	shader.useShader();
@@ -380,6 +388,7 @@ void Renderer::blurPass(Camera& camera)
 	//glClear(GL_COLOR_BUFFER_BIT);
 
 	shader.setUInt("pass", 3);
+	shader.setUInt("passCutoff", m_passToRender);
 
 	shader.setVec3("offsetTexSize", m_jitterSize);
 	shader.setMat4("view", camera.view());
@@ -408,10 +417,9 @@ void Renderer::draw(Camera& camera, float windowWidth, float windowHeight)
 	const glm::mat4 shadowMatrix = m_shadowMatrix * lightProjection * lightView;
 	
 	shadowPass(camera, lightProjection, lightView, windowWidth, windowHeight);
-
-	pass1(camera, shadowMatrix, windowWidth ,windowHeight);
-	ambientOcclusionPass(camera, windowWidth, windowHeight);
-	blurPass(camera);
-	pass4(camera, shadowMatrix);
+	if (m_passToRender >= 1) pass1(camera, shadowMatrix, windowWidth ,windowHeight);
+	if (m_passToRender >= 2) ambientOcclusionPass(camera, windowWidth, windowHeight);
+	if (m_passToRender >= 3) blurPass(camera);
+	if (m_passToRender >= 4) pass4(camera, shadowMatrix);
 
 }

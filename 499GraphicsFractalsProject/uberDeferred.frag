@@ -24,6 +24,12 @@ uniform Light light;
 uniform mat4 projection;
 uniform mat4 view;
 uniform vec3 viewPosition;
+
+uniform uint passCutoff = 0;
+//uint passCutoff = 0;
+bool showShadow = true;
+bool showAo = true;
+
 #if defined (PLANT) || defined(LEAF)
 layout (location = 2) in vec3 in_Color;
 #elif defined(DEFAULT)
@@ -148,7 +154,8 @@ float getShadow(vec3 pos)
 	break;
 	}
 #endif
-	return shadow;
+	return showShadow ? shadow : 1.0;
+	//return 1.0;
 }
 
 
@@ -200,12 +207,11 @@ void gBufferPass() // g-buffer
 
 #else 
   #if defined(PLANT)
-
 	vec3 c = in_Color;
+	g_Diffuse = vec4(material.diffuse * c, 2.0);
 	vec3 specular = material.specular;
 
   #elif defined(DEFAULT)
-	
 	vec3 texColor = texture(diffuseMap, in_TexCoord0).rgb;
 	vec3 c = blendSoftLight(in_Color.rgb, texColor);
 	
@@ -215,9 +221,10 @@ void gBufferPass() // g-buffer
 	}
 
 	vec3 specular = material.specular * vec3(texture(specularMap, in_TexCoord0));
+	g_Diffuse = vec4(material.diffuse * c, 0.0);
 
   #endif
-	g_Diffuse = vec4(material.diffuse * c, 0.0);
+	
 	g_Ambient = material.ambient * c;
 	g_Specular = specular;
 
@@ -225,7 +232,7 @@ void gBufferPass() // g-buffer
 	
 }
 
-void ambientOcclusionPass() // ambient occlusion
+vec4 ambientOcclusionPass() // ambient occlusion
 {
 	vec2 uv = gl_FragCoord.xy/ vec2(textureSize(NormalTex, 0));
 	vec2 randScale = vec2(textureSize(PositionTex, 0)) / 4.0;
@@ -234,13 +241,13 @@ void ambientOcclusionPass() // ambient occlusion
 	vec3 n = normalize(mat3(view) * texture(NormalTex, uv).xyz);
 
 	vec3 camPos = (view * vec4(texture(PositionTex, uv).xyz, 1.0)).xyz;
-	bool isLeaf = texture(DiffuseTex, uv).a > 0.5;
+	bool isLeaf = texture(DiffuseTex, uv).a == 1.0;
 	
 	if (isLeaf && dot(n, camPos) > 0.0) n = -n;
 
 	vec3 biTang = cross(n, randDir);
 
-	if (length(biTang) < 0.0001 )
+	if (length(biTang) < 0.001 )
 	{
 		biTang = cross( n , vec3(0,0,1));
 	}
@@ -262,16 +269,35 @@ void ambientOcclusionPass() // ambient occlusion
 
 		if (dot(sampleNormal, sampleNormal) < 0.5) continue;
 		
-		float surfaceZ = (view * vec4(texture(PositionTex, p.xy).xyz, 1.0 )).z;
+		//corrected version:
+		float surfaceZ = (view * vec4(texture(PositionTex, p.xy).xyz, 1.0)).z;
 		float dz = surfaceZ - camPos.z;
-		float bias = 0.02;
-		if( dz >= 0.0 && dz <= AORadius && surfaceZ > samplePos.z + bias) occlusionSum += 1.0;
-	}
 
-	g_AoData = 1.0 - occlusionSum / kernelSize;
+		float bias = 0.02;
+
+		float rangeCheck = smoothstep(
+			0.0,
+			1.0,
+			AORadius / max(abs(camPos.z - surfaceZ), 0.0001)
+		);
+
+		if (surfaceZ > samplePos.z + bias )
+		{
+			occlusionSum += rangeCheck;
+		}
+
+		//gpu gems version:
+		//float surfaceZ = (view * vec4(texture(PositionTex, p.xy).xyz, 1.0 )).z;
+		//float dz = surfaceZ - camPos.z;
+		//float bias = 0.0;
+		//if( dz >= 0.0 && dz <= AORadius && surfaceZ > samplePos.z + bias) occlusionSum += 1.0;
+	}
+	float o = 1.0 - occlusionSum / kernelSize;
+	g_AoData = o;
+	return vec4(o,o,o,1);
 }
 
-void blurPass()
+vec4 blurPass()
 {
 	ivec2 pix = ivec2( gl_FragCoord.xy );
 	float sum = 0.0;
@@ -285,20 +311,20 @@ void blurPass()
 	float ao = sum / 9.0;
 
 	g_AoData = ao;
-	//out_Color = vec4(ao, ao, ao, 1);
+	return vec4(ao, ao, ao, 1);
 }
 
-void lightingPass() // lighting
+vec4 lightingPass() // lighting
 {
 
 	vec2 uv = gl_FragCoord.xy/ vec2(textureSize(NormalTex, 0));
 	vec4 normalData = texture(NormalTex, uv);
 	vec4 diffuseData = texture(DiffuseTex, uv);
 	float aoVal = texture( AoTex, uv).r;
-	aoVal = pow(aoVal, 16);
-	
+	aoVal = pow(aoVal, 2);
+	aoVal = showAo ? aoVal : 1.0;
 	vec3 position = vec3(texture(PositionTex, uv));
-	bool isLeaf = diffuseData.a > 0.5;
+	bool isLeaf = diffuseData.a == 1.0;
 	
 	vec3 normal = normalData.xyz;
 	normal *= isLeaf ? -1 : 1;
@@ -318,18 +344,22 @@ void lightingPass() // lighting
 
     float Kd = max(dot(L, N), 0.0);
     float Ks = Kd > 0.0 ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
+	//aoVal = diffuseData.a == 2.0? 1 : aoVal;
 
-	//vec3 amb = ambient * light.ambient * aoVal;
-	vec3 amb = ambient * light.ambient* 0.7;
+	vec3 amb = ambient * light.ambient * aoVal;
+	//vec3 amb = ambient * light.ambient;
 	//vec3 amb = light.ambient;
-    vec3 diff  = light.diffuse * diffuse * aoVal * Kd * 2.0;
+    vec3 diff  = light.diffuse * diffuse * clamp(1.25 * aoVal, 0.0,1.0) * Kd * 2.0;
     //vec3 diff  = light.diffuse * diffuse * Kd * 2.0;
     vec3 spec = Ks * light.specular * specular;
     
 	float shadow = isLeaf ? 1.0 : getShadow(position);
 
-	out_Color = vec4(amb + ((diff+spec)*shadow) , 1.0);
 
+	//out_Color = vec4(amb + ((diff+spec)*shadow) , 1.0);
+	return vec4(amb + ((diff+spec)*shadow) , 1.0);
+
+	//return vec4(amb,1.0);
 
 }
 
@@ -339,7 +369,7 @@ void main()
 {
 	if (pass == 0) shadowPass();
 	else if (pass == 1) gBufferPass();
-	else if (pass == 2) ambientOcclusionPass();
-	else if (pass == 3) blurPass();
-	else if (pass == 4) lightingPass();
+	else if (pass == 2) out_Color = ambientOcclusionPass();
+	else if (pass == 3) out_Color = blurPass();
+	else if (pass == 4) out_Color = lightingPass();
 }

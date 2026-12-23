@@ -300,6 +300,12 @@ void setUpTreeControls(ImGuiUi& ui, size_t defaultN, float defaultStride, glm::v
 
 		}));
 
+	ui.addElement(std::make_unique<SliderInt>(defaultN, "Show Pass", 1, 4,
+		[](int n)
+		{
+			renderer->setPass(n);
+		}));
+
 }
 
 static void setupShaderConfigControls(ImGuiUi& ui)

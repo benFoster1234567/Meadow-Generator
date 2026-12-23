@@ -182,6 +182,10 @@ public:
 
 	}
 
+	void setPass(unsigned int passNum)
+	{
+		m_passToRender = passNum;
+	}
 
 private:
 	SparseSet<MeshLoader> m_meshLoaders{};
@@ -198,6 +202,8 @@ private:
 	glm::vec3 m_jitterSize{};
 
 	//deferred shading
+
+	GLuint m_passToRender{4}; //1 -> 4
 
 	GLuint m_depthBuf{}, m_posTex{}, m_normTex, m_diffuseTex{}, m_ambientTex{}, m_specTex{}, m_deferredFBO{}, m_aoTex{}, m_blurTex{};
 
@@ -337,6 +343,7 @@ private:
 
 		shader.setUInt("pass", 4);
 
+		shader.setUInt("passCutoff", m_passToRender);
 		shader.setVec3("offsetTexSize", m_jitterSize);
 		shader.setMat4("view", camera.view());
 		shader.setMat4("projection", camera.projection());
