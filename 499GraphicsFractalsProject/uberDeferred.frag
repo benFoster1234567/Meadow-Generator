@@ -47,6 +47,7 @@ layout (location = 3) out vec4 g_Diffuse;
 layout (location = 4) out vec3 g_Ambient;
 layout (location = 5) out vec3 g_Specular;
 layout (location = 6) out float g_AoData;
+layout (location = 7) out vec4 g_lit;
 
 layout (binding = 5) uniform sampler2D PositionTex;
 layout (binding = 6) uniform sampler2D NormalTex;
@@ -54,6 +55,7 @@ layout (binding = 7) uniform sampler2D DiffuseTex;
 layout (binding = 8) uniform sampler2D AmbientTex;
 layout (binding = 9) uniform sampler2D SpecularTex;
 layout (binding = 10) uniform sampler2D AoTex;
+layout (binding = 14) uniform sampler2D FxaaTex;
 
 //AO
 layout (binding = 11) uniform sampler2D RandTex;
@@ -75,6 +77,10 @@ uniform vec3 offsetTexSize;
 layout (binding = 13) uniform sampler3D offsetTex;
 uniform float radius;
 #endif
+
+float getLuma(vec3 rgb) {
+    return dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+}
 
 float getShadow(vec3 pos)
 {
@@ -309,7 +315,7 @@ vec4 blurPass()
 		}
 	}
 	float ao = sum / 9.0;
-
+	//ao = texelFetch(AoTex, pix, 0).r;
 	g_AoData = ao;
 	return vec4(ao, ao, ao, 1);
 }
@@ -355,13 +361,77 @@ vec4 lightingPass() // lighting
     
 	float shadow = isLeaf ? 1.0 : getShadow(position);
 
-
-	//out_Color = vec4(amb + ((diff+spec)*shadow) , 1.0);
-	return vec4(amb + ((diff+spec)*shadow) , 1.0);
-
-	//return vec4(amb,1.0);
-
+	g_lit = vec4(amb + ((diff+spec)*shadow) , 1.0); 
+	return g_lit;
 }
+
+float luma(vec3 color) {
+    return dot(color, vec3(0.2126, 0.7152, 0.0722));
+}
+
+vec4 fxaaPass()
+{
+	vec2 invTexSize = 1.0 / vec2(textureSize(FxaaTex, 0));
+
+	vec2 uv = gl_FragCoord.xy * invTexSize;
+
+	vec4 NE = texture(FxaaTex, uv + vec2( 1, 1) * invTexSize);
+	vec4 NW = texture(FxaaTex, uv + vec2(-1, 1) * invTexSize);
+	vec4 SW = texture(FxaaTex, uv + vec2(-1,-1) * invTexSize);
+	vec4 SE = texture(FxaaTex, uv + vec2( 1,-1) * invTexSize);
+
+	float lNE = luma(NE.rgb);
+	float lNW = luma(NW.rgb);
+	float lSW = luma(SW.rgb);
+	float lSE = luma(SE.rgb);
+
+	vec4 C = texture(FxaaTex, uv);
+	float lC = luma(C.rgb);
+
+    float lMax = max(lC, max(max(lNE, lNW), max(lSW, lSE)));
+    float lMin = min(lC, min(min(lNE, lNW), min(lSW, lSE)));
+
+	float tau =  max(0.0312, lMax * 0.125);
+
+	if (lMax - lMin > tau)
+    {
+        vec2 dir;
+        dir.x = -((lNW + lNE) - (lSW + lSE));
+        dir.y = (lNE + lSE) - (lNW + lSW);
+
+        float FXAA_REDUCE_MUL = 1.0 / 8.0;
+        float FXAA_REDUCE_MIN = 1.0 / 128.0;
+        float FXAA_SPAN_MAX   = 8.0;
+
+        float dirReduce = max((lNW + lNE + lSW + lSE) * (0.25 * FXAA_REDUCE_MUL), FXAA_REDUCE_MIN);
+        float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+
+        dir = clamp(dir * rcpDirMin, vec2(-FXAA_SPAN_MAX), vec2(FXAA_SPAN_MAX)) * invTexSize;
+
+        vec3 rgbA = 0.5 * (
+            texture(FxaaTex, uv + dir * (1.0 / 3.0 - 0.5)).rgb +
+            texture(FxaaTex, uv + dir * (2.0 / 3.0 - 0.5)).rgb
+        );
+
+        vec3 rgbB = rgbA * 0.5 + 0.25 * (
+            texture(FxaaTex, uv + dir * -0.5).rgb +
+            texture(FxaaTex, uv + dir *  0.5).rgb
+        );
+
+        float lumaB = luma(rgbB);
+        if ((lumaB < lMin) || (lumaB > lMax)) {
+            return vec4(rgbA, C.a);
+        } else {
+            return vec4(rgbB, C.a);
+        }
+    }
+
+	else
+	{
+		return C;
+	}
+}
+
 
 // =================================================================================
 
@@ -372,4 +442,5 @@ void main()
 	else if (pass == 2) out_Color = ambientOcclusionPass();
 	else if (pass == 3) out_Color = blurPass();
 	else if (pass == 4) out_Color = lightingPass();
+	else if (pass == 5) out_Color = fxaaPass();
 }

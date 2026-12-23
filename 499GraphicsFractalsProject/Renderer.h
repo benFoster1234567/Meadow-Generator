@@ -70,6 +70,16 @@ enum class RenderPassFlags : uint8_t
 	SendTextureScale = BIT(3)
 };
 
+namespace PassFBO 
+{
+	enum Type
+	{
+		GBuffer = 0,
+		SSAO = 1,
+		FXAA = 2
+	};
+}
+
 constexpr RenderPassFlags operator&(RenderPassFlags a, RenderPassFlags b) noexcept {
 	return static_cast<RenderPassFlags>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
 }
@@ -156,7 +166,6 @@ public:
 
 	void initialize();
 
-	void blurPass(Camera& camera);
 
 	void draw(Camera& camera, float windowWidth, float windowHeight);
 	void updateNoise(float deltaTime)
@@ -171,7 +180,7 @@ public:
 
 	void onResize(int width, int height)
 	{
-		glDeleteFramebuffers(1, &m_deferredFBO);
+		glDeleteFramebuffers(3, m_passFBOs);
 		glDeleteRenderbuffers(1, &m_depthBuf);
 
 		GLuint textures[] = { m_posTex, m_normTex, m_diffuseTex, m_ambientTex, m_specTex };
@@ -205,9 +214,12 @@ private:
 
 	GLuint m_passToRender{4}; //1 -> 4
 
-	GLuint m_depthBuf{}, m_posTex{}, m_normTex, m_diffuseTex{}, m_ambientTex{}, m_specTex{}, m_deferredFBO{}, m_aoTex{}, m_blurTex{};
+	GLuint m_depthBuf{}, m_posTex{}, m_normTex, m_diffuseTex{}, m_ambientTex{}
+			, m_specTex{}, m_aoTex{}, m_blurTex{}, m_fxaaTex;
 
-	GLuint m_ssaoFBO{};
+	//GLuint m_ssaoFBO{}, m_deferredFBO{}, m_;
+
+	GLuint m_passFBOs[3];
 
 	GLuint m_sampleKernelTex{};
 
@@ -227,58 +239,7 @@ private:
 
 	void setupDeferredRendering(int width, int height);
 
-	//
-
-	void generateJitterTexture(int size, int samplesU, int samplesV)
-	{
-		using namespace glm;
-		int samples = samplesU * samplesV;
-		m_jitterSize = { size,size,samples / 2 };
-		int bufSize = size * size * samples * 2;
-		float* data = new float[bufSize];
-
-		for (int i = 0; i < size; i++) {
-			for (int j = 0; j < size; j++) {
-				for (int k = 0; k < samples; k += 2) {
-					int x1, y1, x2, y2;
-					x1 = k % (samplesU);
-					y1 = (samples - 1 - k) / samplesU;
-					x2 = (k + 1) % samplesU;
-					y2 = (samples - 1 - k - 1) / samplesU;
-
-					vec4 v;
-					// Center on grid and jitter
-					v.x = (x1 + 0.5f) + Random::nextFloat(-.5f, .5f);
-					v.y = (y1 + 0.5f) + Random::nextFloat(-.5f, .5f);
-					v.z = (x2 + 0.5f) + Random::nextFloat(-.5f, .5f);
-					v.w = (y2 + 0.5f) + Random::nextFloat(-.5f, .5f);
-
-					// Scale between 0 and 1
-					v.x /= samplesU;
-					v.y /= samplesV;
-					v.z /= samplesU;
-					v.w /= samplesV;
-
-					// Warp to disk
-					int cell = ((k / 2) * size * size + j * size + i) * 4;
-					data[cell + 0] = sqrtf(v.y) * cosf(2 * glm::pi<float>() * v.x);
-					data[cell + 1] = sqrtf(v.y) * sinf(2 * glm::pi<float>() * v.x);
-					data[cell + 2] = sqrtf(v.w) * cosf(2 * glm::pi<float>() * v.z);
-					data[cell + 3] = sqrtf(v.w) * sinf(2 * glm::pi<float>() * v.z);
-				}
-			}
-		}
-
-		glActiveTexture(GL_TEXTURE1);
-
-		glGenTextures(1, &m_jitterTexture);
-
-		glBindTexture(GL_TEXTURE_3D, m_jitterTexture);
-		glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA32F, size, size, samples / 2, 0, GL_RGBA, GL_FLOAT, data);
-		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-		glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-		delete[] data;
-	}
+	void generateJitterTexture(int size, int samplesU, int samplesV);
 
 	RendererState m_state = RendererState::Configure;
 	AnimatedNoise m_noise{};
@@ -300,63 +261,17 @@ private:
 		, float windowHeight
 		, std::function<void(Shader& shader)> setup);
 
-	void shadowPass(Camera& camera, const glm::mat4& lightProj, const glm::mat4& lightView, float windowWidth, float windowHeight);
+	void pass0(Camera& camera, const glm::mat4& lightProj, const glm::mat4& lightView, float windowWidth, float windowHeight);
 
-	void ambientOcclusionPass(Camera& camera, float windowWidth, float windowHeight);
+	void pass1(Camera& camera, const glm::mat4& shadowMatrix, float windowWidth, float windowHeight);
 
-	void pass1(Camera& camera, const glm::mat4& shadowMatrix, float windowWidth, float windowHeight)
-	{
-		glBindFramebuffer(GL_FRAMEBUFFER, m_deferredFBO);
+	void pass2(Camera& camera, float windowWidth, float windowHeight);
 
-		glClearColor(0.f, 0.f, 0.f, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	void pass3(Camera& camera);
 
-		drawScene(1, camera.view()
-			, camera.projection()
-			, camera.eye()
-			, windowHeight
-			, windowWidth
-			, [&](Shader& shader)
-			{
-				shader.setMat4("ShadowMatrix", shadowMatrix);
-				shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
-			});
+	void pass4(Camera& camera, const glm::mat4& shadowMatrix);
 
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
-	}
-
-	void pass4(Camera& camera, const glm::mat4& shadowMatrix)
-	{
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
-		Shader& shader = m_shaders[0];
-		shader.useShader();
-	
-		glClearColor(0.72f, 0.75f, 0.92f, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT);
-
-		glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, m_posTex);
-		glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, m_normTex);
-		glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, m_diffuseTex);
-		glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, m_ambientTex);
-		glActiveTexture(GL_TEXTURE9); glBindTexture(GL_TEXTURE_2D, m_specTex);
-		glActiveTexture(GL_TEXTURE10); glBindTexture(GL_TEXTURE_2D, m_blurTex);
-
-		shader.setUInt("pass", 4);
-
-		shader.setUInt("passCutoff", m_passToRender);
-		shader.setVec3("offsetTexSize", m_jitterSize);
-		shader.setMat4("view", camera.view());
-		shader.setMat4("projection", camera.projection());
-		shader.setVec3("viewPosition", camera.eye());
-		shader.setFloat("radius", 1.f / 512.f);
-		shader.setMat4("ShadowMatrix", shadowMatrix);
-		shader.setUInt("shadowType", static_cast<unsigned int>(m_selectedShadowType));
-
-		glBindVertexArray(m_emptyVAO);
-		glDrawArrays(GL_TRIANGLES, 0, 3);
-
-
-	}
+	void pass5();
 
 	ShadowType m_selectedShadowType{ 0 };
 
